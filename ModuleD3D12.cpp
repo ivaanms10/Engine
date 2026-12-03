@@ -220,9 +220,3 @@ void ModuleD3D12::resize()
 		createRTVs();
 	}
 }
-
-// Method to create the triangle by creating the vertex buffer, root signature, and PSO.
-bool ModuleD3D12::createTriangle()
-{
-	return createVertexBuffer() && createRootSignature() && createPSO();
-}
