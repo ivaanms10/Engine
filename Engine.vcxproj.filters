@@ -20,6 +20,7 @@
     <ClCompile Include="ModuleInput.cpp" />
     <ClCompile Include="Mouse.cpp" />
     <ClCompile Include="SimpleMath.cpp" />
+    <ClCompile Include="ModuleResources.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="3rdParty\imgui-1.89.8\backends\imgui_impl_win32.h" />
@@ -50,6 +51,7 @@
     <ClInclude Include="3rdParty\imgui-docking\imstb_rectpack.h" />
     <ClInclude Include="3rdParty\imgui-docking\imstb_textedit.h" />
     <ClInclude Include="3rdParty\imgui-docking\imstb_truetype.h" />
+    <ClInclude Include="ModuleResources.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Engine.rc" />

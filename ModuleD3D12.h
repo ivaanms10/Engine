@@ -25,6 +25,10 @@ public:
 	void waitForGPU();
 	void resize();
 
+	//Method for Exercise 2.
+	ID3D12Device5* getDevice() const { return device.Get(); }
+	ID3D12CommandQueue* getCommandQueue() const { return commandQueue.Get(); }
+
 private: 
 	ComPtr<IDXGIFactory6> factory;
 	ComPtr<IDXGIAdapter4> adapter;
