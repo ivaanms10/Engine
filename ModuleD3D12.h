@@ -12,7 +12,7 @@ public:
 	virtual bool init() override;
 	virtual bool cleanUp() override;
 
-	//Method for Exercise 2. 
+	//Method for Exercise 1. 
 	virtual void preRender() override;
 	virtual void render() override;
 	virtual void postRender() override;
@@ -23,6 +23,7 @@ public:
 	void createFence();
 	void waitForFence(UINT64 value);
 	void waitForGPU();
+	void resize();
 
 private: 
 	ComPtr<IDXGIFactory6> factory;

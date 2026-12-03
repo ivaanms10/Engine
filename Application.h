@@ -7,6 +7,7 @@
 #include <chrono>
 
 class Module;
+class ModuleD3D12;
 
 class Application
 {
@@ -27,6 +28,8 @@ public:
     bool                        isPaused() const { return paused; }
     bool                        setPaused(bool p) { paused = p; return paused; }
 
+	ModuleD3D12* getD3D12() const { return d3d12; } //Method to get the pointer to the D3D12 module.
+
 private:
     enum { MAX_FPS_TICKS = 30 };
     typedef std::array<uint64_t, MAX_FPS_TICKS> TickList;
@@ -39,6 +42,8 @@ private:
     uint64_t  tickSum = 0;
     uint64_t  elapsedMilis = 0;
     bool      paused = false;
+
+    ModuleD3D12* d3d12 = nullptr; //Pointer to the D3D12 module.
 };
 
 extern Application* app;

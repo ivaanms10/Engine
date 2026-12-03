@@ -14,6 +14,7 @@
 
 #include "Keyboard.h"
 #include "Mouse.h"
+#include "ModuleD3D12.h"
 
 #include "backends/imgui_impl_win32.h"
 
@@ -224,6 +225,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         }
         else {
             app->setPaused(false);
+            app->getD3D12()->resize();
         }
         break;
     case WM_SYSKEYDOWN:

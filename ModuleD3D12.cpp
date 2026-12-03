@@ -194,3 +194,25 @@ void ModuleD3D12::postRender()
 	commandQueue->Signal(fence.Get(), ++fenceValue);
 	fenceValues[currentIndex] = fenceValue;
 }
+
+void ModuleD3D12::resize()
+{
+	if (!swapChain) { return; }
+
+	RECT rc;
+	GetClientRect(hWnd, &rc);
+	UINT width = rc.right - rc.left;
+	UINT height = rc.bottom - rc.top;
+	if (width == 0 || height == 0){ return; }
+
+	waitForGPU();
+
+	// Hay que soltar los back buffers antes de ResizeBuffers
+	for (UINT i = 0; i < FRAME_COUNT; ++i) {
+		backBuffers[i].Reset();
+	}
+
+	if (SUCCEEDED(swapChain->ResizeBuffers(FRAME_COUNT, width, height, DXGI_FORMAT_UNKNOWN, 0))) {
+		createRTVs();
+	}
+}
