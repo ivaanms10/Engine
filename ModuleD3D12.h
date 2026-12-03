@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Module.h"
+#include "ImGuiPass.h"
 
 class ModuleD3D12 : public Module
 {
@@ -11,7 +12,7 @@ public:
 	virtual bool init() override;
 	virtual bool cleanUp() override;
 
-	//Method for Exercise 1. 
+	//Method for Exercise 2. 
 	virtual void preRender() override;
 	virtual void render() override;
 	virtual void postRender() override;
@@ -28,20 +29,22 @@ private:
 	ComPtr<IDXGIAdapter4> adapter;
 	ComPtr<ID3D12Device5> device;
 
+	std::unique_ptr<ImGuiPass> imguiPass;
+
 	static const UINT FRAME_COUNT = 2;
 	HWND hWnd = nullptr;
-	ComPtr<ID3D12CommandQueue>        commandQueue;
-	ComPtr<IDXGISwapChain3>           swapChain;
-	ComPtr<ID3D12DescriptorHeap>      rtvHeap;
-	ComPtr<ID3D12Resource>            backBuffers[FRAME_COUNT];
-	ComPtr<ID3D12CommandAllocator>    allocators[FRAME_COUNT];
+	ComPtr<ID3D12CommandQueue> commandQueue;
+	ComPtr<IDXGISwapChain3> swapChain;
+	ComPtr<ID3D12DescriptorHeap> rtvHeap;
+	ComPtr<ID3D12Resource> backBuffers[FRAME_COUNT];
+	ComPtr<ID3D12CommandAllocator> allocators[FRAME_COUNT];
 	ComPtr<ID3D12GraphicsCommandList> commandList;
-	ComPtr<ID3D12Fence>               fence;
+	ComPtr<ID3D12Fence> fence;
 
 	HANDLE fenceEvent = nullptr;
 	UINT64 fenceValue = 0;
 	UINT64 fenceValues[FRAME_COUNT] = {};
-	UINT   rtvSize = 0;
-	UINT   currentIndex = 0;
+	UINT rtvSize = 0;
+	UINT currentIndex = 0;
 };
 

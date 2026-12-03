@@ -1,5 +1,6 @@
 #include "Globals.h"
 #include "ModuleD3D12.h"
+#include "imgui.h"
 
 //Constructor
 ModuleD3D12::ModuleD3D12(HWND hWnd) : hWnd(hWnd)
@@ -50,12 +51,17 @@ bool ModuleD3D12::init()
 	createCommandObjects();
 	createFence();
 
+	//We create the ImGuiPass object.
+	imguiPass = std::make_unique<ImGuiPass>(device.Get(), hWnd);
+
 	return true;
 }
 
 
 bool ModuleD3D12::cleanUp()
 {
+	waitForGPU();
+	imguiPass.reset();
 	return true;
 }
 
@@ -72,9 +78,13 @@ void ModuleD3D12::createCommandQueue()
 //Method to create the swap chain.
 void ModuleD3D12::createSwapChain()
 {
+
+	RECT rc;
+	GetClientRect(hWnd, &rc);
 	DXGI_SWAP_CHAIN_DESC1 desc = {};
-	desc.Width = 800;
-	desc.Height = 600;
+
+	desc.Width = rc.right - rc.left;
+	desc.Height = rc.bottom - rc.top;
 	desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 	desc.Stereo = FALSE;
 	desc.SampleDesc.Count = 1;
@@ -146,6 +156,8 @@ void ModuleD3D12::preRender()
 	currentIndex = swapChain->GetCurrentBackBufferIndex();
 	waitForFence(fenceValues[currentIndex]);
 	allocators[currentIndex]->Reset();
+
+	imguiPass->startFrame();
 }
 
 //Method to record the commands for rendering.
@@ -160,6 +172,10 @@ void ModuleD3D12::render()
 	CD3DX12_CPU_DESCRIPTOR_HANDLE rtv(rtvHeap->GetCPUDescriptorHandleForHeapStart(), currentIndex, rtvSize);
 	float red[4] = { 1.0f, 0.0f, 0.0f, 1.0f };
 	commandList->ClearRenderTargetView(rtv, red, 0, nullptr);
+	commandList->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+
+	ImGui::ShowDemoWindow();
+	imguiPass->record(commandList.Get());
 
 	auto toPresent = CD3DX12_RESOURCE_BARRIER::Transition(backBuffers[currentIndex].Get(),
 		D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
