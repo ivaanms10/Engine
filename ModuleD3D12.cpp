@@ -1,6 +1,9 @@
 #include "Globals.h"
 #include "ModuleD3D12.h"
 #include "imgui.h"
+#include "Application.h"
+#include "ModuleResources.h"
+#include "ReadData.h"
 
 //Constructor
 ModuleD3D12::ModuleD3D12(HWND hWnd) : hWnd(hWnd)
@@ -195,6 +198,7 @@ void ModuleD3D12::postRender()
 	fenceValues[currentIndex] = fenceValue;
 }
 
+// Method to handle window resizing.
 void ModuleD3D12::resize()
 {
 	if (!swapChain) { return; }
@@ -215,4 +219,10 @@ void ModuleD3D12::resize()
 	if (SUCCEEDED(swapChain->ResizeBuffers(FRAME_COUNT, width, height, DXGI_FORMAT_UNKNOWN, 0))) {
 		createRTVs();
 	}
+}
+
+// Method to create the triangle by creating the vertex buffer, root signature, and PSO.
+bool ModuleD3D12::createTriangle()
+{
+	return createVertexBuffer() && createRootSignature() && createPSO();
 }

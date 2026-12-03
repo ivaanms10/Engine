@@ -8,6 +8,7 @@
 
 class Module;
 class ModuleD3D12;
+class ModuleResources;
 
 class Application
 {
@@ -29,6 +30,7 @@ public:
     bool                        setPaused(bool p) { paused = p; return paused; }
 
 	ModuleD3D12* getD3D12() const { return d3d12; } //Method to get the pointer to the D3D12 module.
+	ModuleResources* getResources() const { return resources; } //Method to get the pointer to the Resources module.
 
 private:
     enum { MAX_FPS_TICKS = 30 };
@@ -44,6 +46,7 @@ private:
     bool      paused = false;
 
     ModuleD3D12* d3d12 = nullptr; //Pointer to the D3D12 module.
+	ModuleResources* resources = nullptr; //Pointer to the Resources module.
 };
 
 extern Application* app;

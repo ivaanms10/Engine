@@ -29,6 +29,9 @@ public:
 	ID3D12Device5* getDevice() const { return device.Get(); }
 	ID3D12CommandQueue* getCommandQueue() const { return commandQueue.Get(); }
 
+	//Method for Exercise 3.
+	bool createTriangle();
+
 private: 
 	ComPtr<IDXGIFactory6> factory;
 	ComPtr<IDXGIAdapter4> adapter;
@@ -51,5 +54,9 @@ private:
 	UINT64 fenceValues[FRAME_COUNT] = {};
 	UINT rtvSize = 0;
 	UINT currentIndex = 0;
+
+	bool createVertexBuffer();
+	bool createRootSignature();
+	bool createPSO();
 };
 
