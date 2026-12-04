@@ -25,6 +25,8 @@
 #endif 
 
 #include <assert.h>
+#include <deque>
+#include <string> 
 
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
@@ -32,6 +34,9 @@ using Microsoft::WRL::ComPtr;
 
 #define LOG(format, ...) log(__FILE__, __LINE__, format, __VA_ARGS__);
 void log(const char file[], int line, const char* format, ...);
+
+const std::deque<std::string>& getLogLines();
+void clearLogLines();
 
 #define FRAMES_IN_FLIGHT 3
 

@@ -8,10 +8,19 @@ static void openBrowser(const char* url)
     ShellExecuteA(nullptr, "open", url, nullptr, nullptr, SW_SHOWNORMAL);
 }
 
+bool ModuleEditor::init()
+{
+    LOG("ModuleEditor init");
+    return true;
+}
+
 void ModuleEditor::render()
 {
     drawDockSpace();
     drawMainMenuBar();
+
+    if (showConsole)
+        drawConsole();
 
     if (showDemo)
         ImGui::ShowDemoWindow(&showDemo);
@@ -19,8 +28,6 @@ void ModuleEditor::render()
 
 void ModuleEditor::drawDockSpace()
 {
-    // PassthruCentralNode: el hueco central del dock queda transparente
-    // y se sigue viendo la escena 3D detrás.
     ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
 }
 
@@ -36,12 +43,17 @@ void ModuleEditor::drawMainMenuBar()
             ImGui::EndMenu();
         }
 
+        if (ImGui::BeginMenu("View"))
+        {
+            ImGui::MenuItem("Console", nullptr, &showConsole);
+            ImGui::EndMenu();
+        }
+
         if (ImGui::BeginMenu("Help"))
         {
             if (ImGui::MenuItem("Gui Demo"))
                 showDemo = !showDemo;
 
-            // Cambia estas URLs por las de tu repositorio
             if (ImGui::MenuItem("Documentation"))
                 openBrowser("https://github.com/TU_USUARIO/TU_REPO/wiki");
 
@@ -59,4 +71,55 @@ void ModuleEditor::drawMainMenuBar()
 
         ImGui::EndMainMenuBar();
     }
+}
+
+void ModuleEditor::drawConsole()
+{
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x, vp->WorkPos.y + vp->WorkSize.y * 0.7f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(vp->WorkSize.x * 0.6f, vp->WorkSize.y * 0.3f), ImGuiCond_FirstUseEver);
+
+    if (!ImGui::Begin("Console", &showConsole))
+    {
+        ImGui::End();
+        return;
+    }
+
+    if (ImGui::Button("Clear"))
+        clearLogLines();
+
+    ImGui::SameLine();
+    ImGui::Checkbox("Auto-scroll", &consoleAutoScroll);
+
+    ImGui::SameLine();
+    consoleFilter.Draw("Filter", -60.0f);
+
+    ImGui::Separator();
+
+    ImGui::BeginChild("ConsoleScroll", ImVec2(0, 0), 0, ImGuiWindowFlags_HorizontalScrollbar);
+
+    for (const std::string& line : getLogLines())
+    {
+        if (!consoleFilter.PassFilter(line.c_str()))
+            continue;
+
+        bool colored = true;
+        if (ImStristr(line.c_str(), nullptr, "error", nullptr))
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+        else if (ImStristr(line.c_str(), nullptr, "warning", nullptr))
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.8f, 0.3f, 1.0f));
+        else
+            colored = false;
+
+        ImGui::TextUnformatted(line.c_str());
+
+        if (colored)
+            ImGui::PopStyleColor();
+    }
+
+    if (consoleAutoScroll && ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
+        ImGui::SetScrollHereY(1.0f);
+
+    ImGui::EndChild();
+    ImGui::End();
 }

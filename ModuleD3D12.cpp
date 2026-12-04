@@ -18,6 +18,7 @@ ModuleD3D12::~ModuleD3D12()
 
 bool ModuleD3D12::init()
 {
+	LOG("ModuleD3D12 init");
 	OutputDebugStringA("ModuleD3D12 init\n");
 
 	#if defined(_DEBUG)
