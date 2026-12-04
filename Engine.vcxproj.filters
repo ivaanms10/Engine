@@ -22,6 +22,7 @@
     <ClCompile Include="SimpleMath.cpp" />
     <ClCompile Include="ModuleResources.cpp" />
     <ClCompile Include="Exercise2.cpp" />
+    <ClCompile Include="ModuleEditor.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="3rdParty\imgui-1.89.8\backends\imgui_impl_win32.h" />
@@ -54,6 +55,7 @@
     <ClInclude Include="3rdParty\imgui-docking\imstb_truetype.h" />
     <ClInclude Include="ModuleResources.h" />
     <ClInclude Include="Exercise2.h" />
+    <ClInclude Include="ModuleEditor.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Engine.rc" />
