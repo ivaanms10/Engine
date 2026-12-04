@@ -32,3 +32,16 @@ bool Exercise2::createVertexBuffer()
 
     return true;
 }
+
+bool Exercise2::createRootSignature()
+{
+    CD3DX12_ROOT_SIGNATURE_DESC desc = {};
+    desc.Init(0, nullptr, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+
+    ComPtr<ID3DBlob> blob;
+    if (FAILED(D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr)))
+        return false;
+
+    return SUCCEEDED(app->getD3D12()->getDevice()->CreateRootSignature(0, blob->GetBufferPointer(),
+        blob->GetBufferSize(), IID_PPV_ARGS(&rootSignature)));
+}
