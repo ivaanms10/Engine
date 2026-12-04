@@ -163,37 +163,10 @@ void ModuleD3D12::preRender()
 	imguiPass->startFrame();
 }
 
-//Method to record the commands for rendering.
-void ModuleD3D12::render()
-{
-	commandList->Reset(allocators[currentIndex].Get(), nullptr);
-
-	auto toRT = CD3DX12_RESOURCE_BARRIER::Transition(backBuffers[currentIndex].Get(),
-		D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
-	commandList->ResourceBarrier(1, &toRT);
-
-	CD3DX12_CPU_DESCRIPTOR_HANDLE rtv(rtvHeap->GetCPUDescriptorHandleForHeapStart(), currentIndex, rtvSize);
-	float red[4] = { 1.0f, 0.0f, 0.0f, 1.0f };
-	commandList->ClearRenderTargetView(rtv, red, 0, nullptr);
-	commandList->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-
-	ImGui::ShowDemoWindow();
-	imguiPass->record(commandList.Get());
-
-	auto toPresent = CD3DX12_RESOURCE_BARRIER::Transition(backBuffers[currentIndex].Get(),
-		D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
-	commandList->ResourceBarrier(1, &toPresent);
-
-	commandList->Close();
-	ID3D12CommandList* lists[] = { commandList.Get() };
-	commandQueue->ExecuteCommandLists(1, lists);
-
-	swapChain->Present(1, 0);
-}
-
 //Method to present the rendered frame and signal the fence.
 void ModuleD3D12::postRender()
 {
+	swapChain->Present(1, 0);
 	commandQueue->Signal(fence.Get(), ++fenceValue);
 	fenceValues[currentIndex] = fenceValue;
 }
@@ -219,4 +192,10 @@ void ModuleD3D12::resize()
 	if (SUCCEEDED(swapChain->ResizeBuffers(FRAME_COUNT, width, height, DXGI_FORMAT_UNKNOWN, 0))) {
 		createRTVs();
 	}
+}
+
+//Method to get the render target descriptor for the current back buffer.
+D3D12_CPU_DESCRIPTOR_HANDLE ModuleD3D12::getRenderTargetDescriptor() const
+{
+	return CD3DX12_CPU_DESCRIPTOR_HANDLE(rtvHeap->GetCPUDescriptorHandleForHeapStart(), currentIndex, rtvSize);
 }

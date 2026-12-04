@@ -14,7 +14,6 @@ public:
 
 	//Method for Exercise 1. 
 	virtual void preRender() override;
-	virtual void render() override;
 	virtual void postRender() override;
 	void createCommandQueue();
 	void createSwapChain();
@@ -27,6 +26,13 @@ public:
 
 	ID3D12Device5* getDevice() const { return device.Get(); }
 	ID3D12CommandQueue* getCommandQueue() const { return commandQueue.Get(); }
+
+	//Method for Exercise 2.
+	ID3D12GraphicsCommandList* getCommandList() const { return commandList.Get(); }
+	ID3D12CommandAllocator* getCommandAllocator() const { return allocators[currentIndex].Get(); }
+	ID3D12Resource* getBackBuffer() const { return backBuffers[currentIndex].Get(); }
+	ImGuiPass* getImGuiPass() const { return imguiPass.get(); }
+	D3D12_CPU_DESCRIPTOR_HANDLE getRenderTargetDescriptor() const;
 
 private: 
 	ComPtr<IDXGIFactory6> factory;
