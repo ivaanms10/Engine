@@ -71,3 +71,45 @@ bool Exercise2::createPSO()
 
     return SUCCEEDED(app->getD3D12()->getDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pso)));
 }
+
+void Exercise2::render()
+{
+    ModuleD3D12* d3d12 = app->getD3D12();
+    ID3D12GraphicsCommandList* commandList = d3d12->getCommandList();
+
+    commandList->Reset(d3d12->getCommandAllocator(), pso.Get());
+
+    auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(),
+        D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    commandList->ResourceBarrier(1, &barrier);
+
+    D3D12_RESOURCE_DESC target = d3d12->getBackBuffer()->GetDesc();
+    D3D12_VIEWPORT viewport{ 0.0f, 0.0f, float(target.Width), float(target.Height), 0.0f, 1.0f };
+    D3D12_RECT scissor{ 0, 0, LONG(target.Width), LONG(target.Height) };
+
+    D3D12_CPU_DESCRIPTOR_HANDLE rtv = d3d12->getRenderTargetDescriptor();
+    float clearColor[] = { 0.2f, 0.2f, 0.2f, 1.0f }; // gris, para que se vea el triángulo rojo
+
+    commandList->RSSetViewports(1, &viewport);
+    commandList->RSSetScissorRects(1, &scissor);
+    commandList->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+    commandList->ClearRenderTargetView(rtv, clearColor, 0, nullptr);
+
+    commandList->SetGraphicsRootSignature(rootSignature.Get());
+    commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
+    commandList->DrawInstanced(3, 1, 0, 0);
+
+    ImGui::ShowDemoWindow();
+    d3d12->getImGuiPass()->record(commandList);
+
+    barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(),
+        D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+    commandList->ResourceBarrier(1, &barrier);
+
+    if (SUCCEEDED(commandList->Close()))
+    {
+        ID3D12CommandList* lists[] = { commandList };
+        d3d12->getCommandQueue()->ExecuteCommandLists(1, lists);
+    }
+}
