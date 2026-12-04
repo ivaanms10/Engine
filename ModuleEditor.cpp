@@ -1,7 +1,10 @@
 #include "Globals.h"
 #include "ModuleEditor.h"
+#include "Application.h" 
 
 #include <shellapi.h>
+#include <cmath>
+#include <cstdio>  
 
 static void openBrowser(const char* url)
 {
@@ -16,14 +19,21 @@ bool ModuleEditor::init()
 
 void ModuleEditor::render()
 {
+    updateFrameStats();
     drawDockSpace();
     drawMainMenuBar();
 
-    if (showConsole)
+    if (showConsole) {
         drawConsole();
-
-    if (showDemo)
+    }
+        
+    if (showConfig) {
+        drawConfiguration();
+    }
+        
+    if (showDemo) {
         ImGui::ShowDemoWindow(&showDemo);
+    }
 }
 
 void ModuleEditor::drawDockSpace()
@@ -46,6 +56,7 @@ void ModuleEditor::drawMainMenuBar()
         if (ImGui::BeginMenu("View"))
         {
             ImGui::MenuItem("Console", nullptr, &showConsole);
+            ImGui::MenuItem("Configuration", nullptr, &showConfig);
             ImGui::EndMenu();
         }
 
@@ -121,5 +132,48 @@ void ModuleEditor::drawConsole()
         ImGui::SetScrollHereY(1.0f);
 
     ImGui::EndChild();
+    ImGui::End();
+}
+
+void ModuleEditor::updateFrameStats()
+{
+    float fps = app->getFPS();
+    if (!std::isfinite(fps)) {
+        fps = 0.0f;
+    }
+        
+
+    float ms = ImGui::GetIO().DeltaTime * 1000.0f;
+
+    fpsLog[historyOffset] = fps;
+    msLog[historyOffset] = ms;
+    historyOffset = (historyOffset + 1) % HISTORY_SIZE;
+}
+
+void ModuleEditor::drawConfiguration()
+{
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.75f, vp->WorkPos.y), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(vp->WorkSize.x * 0.25f, vp->WorkSize.y * 0.7f), ImGuiCond_FirstUseEver);
+
+    if (!ImGui::Begin("Configuration", &showConfig))
+    {
+        ImGui::End();
+        return;
+    }
+
+    if (ImGui::CollapsingHeader("Application", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        int last = (historyOffset + HISTORY_SIZE - 1) % HISTORY_SIZE;
+
+        char title[32];
+
+        snprintf(title, sizeof(title), "Framerate %.1f", fpsLog[last]);
+        ImGui::PlotHistogram("##framerate", fpsLog, HISTORY_SIZE, historyOffset, title, 0.0f, FLT_MAX, ImVec2(0, 100));
+
+        snprintf(title, sizeof(title), "Milliseconds %.1f", msLog[last]);
+        ImGui::PlotHistogram("##milliseconds", msLog, HISTORY_SIZE, historyOffset, title, 0.0f, FLT_MAX, ImVec2(0, 100));
+    }
+
     ImGui::End();
 }
