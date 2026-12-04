@@ -6,6 +6,7 @@ class Exercise2 : public Module
 {
 public:
     bool init() override;
+    void render() override;
 
 private:
     bool createVertexBuffer();
