@@ -1,10 +1,13 @@
 #include "Globals.h"
 #include "ModuleEditor.h"
 #include "Application.h" 
+#include "ModuleD3D12.h"
 
 #include <shellapi.h>
 #include <cmath>
-#include <cstdio>  
+#include <cstdio> 
+#include <intrin.h> 
+#include <cfloat>
 
 static void openBrowser(const char* url)
 {
@@ -14,6 +17,7 @@ static void openBrowser(const char* url)
 bool ModuleEditor::init()
 {
     LOG("ModuleEditor init");
+    queryHardwareInfo();
     return true;
 }
 
@@ -36,6 +40,22 @@ void ModuleEditor::render()
     }
 }
 
+void ModuleEditor::postRender()
+{
+    if (pendingFullscreen){
+        setFullscreen(fullscreen);
+        pendingFullscreen = false;
+    }
+    if (pendingResizable){
+        setResizable(resizable);
+        pendingResizable = false;
+    }
+    if (pendingSize){
+        setClientSize(winWidth, winHeight);
+        pendingSize = false;
+    }
+}
+
 void ModuleEditor::drawDockSpace()
 {
     ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
@@ -43,13 +63,11 @@ void ModuleEditor::drawDockSpace()
 
 void ModuleEditor::drawMainMenuBar()
 {
-    if (ImGui::BeginMainMenuBar())
-    {
-        if (ImGui::BeginMenu("File"))
-        {
-            if (ImGui::MenuItem("Quit"))
+    if (ImGui::BeginMainMenuBar()){
+        if (ImGui::BeginMenu("File")){
+            if (ImGui::MenuItem("Quit")) {
                 PostQuitMessage(0);
-
+            }
             ImGui::EndMenu();
         }
 
@@ -137,13 +155,10 @@ void ModuleEditor::drawConsole()
 
 void ModuleEditor::updateFrameStats()
 {
-    float fps = app->getFPS();
-    if (!std::isfinite(fps)) {
-        fps = 0.0f;
-    }
-        
+    ImGuiIO& io = ImGui::GetIO();
 
-    float ms = ImGui::GetIO().DeltaTime * 1000.0f;
+    float fps = io.Framerate;
+    float ms = io.DeltaTime * 1000.0f;
 
     fpsLog[historyOffset] = fps;
     msLog[historyOffset] = ms;
@@ -156,14 +171,12 @@ void ModuleEditor::drawConfiguration()
     ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.75f, vp->WorkPos.y), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(vp->WorkSize.x * 0.25f, vp->WorkSize.y * 0.7f), ImGuiCond_FirstUseEver);
 
-    if (!ImGui::Begin("Configuration", &showConfig))
-    {
+    if (!ImGui::Begin("Configuration", &showConfig)){
         ImGui::End();
         return;
     }
 
-    if (ImGui::CollapsingHeader("Application", ImGuiTreeNodeFlags_DefaultOpen))
-    {
+    if (ImGui::CollapsingHeader("Application", ImGuiTreeNodeFlags_DefaultOpen)){
         int last = (historyOffset + HISTORY_SIZE - 1) % HISTORY_SIZE;
 
         char title[32];
@@ -175,5 +188,216 @@ void ModuleEditor::drawConfiguration()
         ImGui::PlotHistogram("##milliseconds", msLog, HISTORY_SIZE, historyOffset, title, 0.0f, FLT_MAX, ImVec2(0, 100));
     }
 
+    if (ImGui::CollapsingHeader("Window")) {
+        drawWindowOptions();
+    }
+
+    if (ImGui::CollapsingHeader("Hardware")) {
+        drawHardware();
+    }
+
     ImGui::End();
+}
+
+void ModuleEditor::drawWindowOptions()
+{
+    if (!ImGui::IsAnyItemActive()){
+        RECT rc;
+        GetClientRect(hWnd, &rc);
+        winWidth = rc.right - rc.left;
+        winHeight = rc.bottom - rc.top;
+    }
+
+    ImGui::BeginDisabled(fullscreen);
+    ImGui::SliderInt("Width", &winWidth, 640, 3840);
+    if (ImGui::IsItemDeactivatedAfterEdit())
+        pendingSize = true;
+
+    ImGui::SliderInt("Height", &winHeight, 480, 2160);
+    if (ImGui::IsItemDeactivatedAfterEdit())
+        pendingSize = true;
+    ImGui::EndDisabled();
+
+    MONITORINFOEXA mi = {};
+    mi.cbSize = sizeof(mi);
+    DEVMODEA dm = {};
+    dm.dmSize = sizeof(dm);
+
+    HMONITOR monitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+    if (GetMonitorInfoA(monitor, &mi) && EnumDisplaySettingsA(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm))
+    {
+        ImGui::Text("Refresh rate:");
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "%lu Hz", dm.dmDisplayFrequency);
+    }
+
+    if (ImGui::Checkbox("Fullscreen", &fullscreen))
+        pendingFullscreen = true;
+
+    ImGui::SameLine();
+    ImGui::BeginDisabled(fullscreen);
+    if (ImGui::Checkbox("Resizable", &resizable))
+        pendingResizable = true;
+    ImGui::EndDisabled();
+}
+
+void ModuleEditor::drawHardware()
+{
+    const ImVec4 yellow(1.0f, 1.0f, 0.0f, 1.0f);
+
+    ImGui::Text("CPU:");
+    ImGui::SameLine();
+    ImGui::TextColored(yellow, "%s", cpuBrand.c_str());
+
+    ImGui::Text("CPUs:");
+    ImGui::SameLine();
+    ImGui::TextColored(yellow, "%d logical processors", cpuCount);
+
+    ImGui::Text("System RAM:");
+    ImGui::SameLine();
+    ImGui::TextColored(yellow, "%.1f GB", totalRamMB / 1024.0f);
+
+    ImGui::Text("Caps:");
+    ImGui::SameLine();
+    ImGui::TextColored(yellow, "%s%s%s%s%s%s%s",
+        IsProcessorFeaturePresent(PF_RDTSC_INSTRUCTION_AVAILABLE) ? "RDTSC, " : "",
+        IsProcessorFeaturePresent(PF_MMX_INSTRUCTIONS_AVAILABLE) ? "MMX, " : "",
+        IsProcessorFeaturePresent(PF_XMMI_INSTRUCTIONS_AVAILABLE) ? "SSE, " : "",
+        IsProcessorFeaturePresent(PF_XMMI64_INSTRUCTIONS_AVAILABLE) ? "SSE2, " : "",
+        IsProcessorFeaturePresent(PF_SSE3_INSTRUCTIONS_AVAILABLE) ? "SSE3, " : "",
+        IsProcessorFeaturePresent(PF_AVX_INSTRUCTIONS_AVAILABLE) ? "AVX, " : "",
+        IsProcessorFeaturePresent(PF_AVX2_INSTRUCTIONS_AVAILABLE) ? "AVX2" : "");
+
+    ImGui::Separator();
+
+    ImGui::Text("GPU:");
+    ImGui::SameLine();
+    ImGui::TextColored(yellow, "%s", gpuName.c_str());
+
+    ImGui::Text("Vendor:");
+    ImGui::SameLine();
+    ImGui::TextColored(yellow, "0x%04X", gpuVendorId);
+    ImGui::SameLine();
+    ImGui::Text("Device:");
+    ImGui::SameLine();
+    ImGui::TextColored(yellow, "0x%04X", gpuDeviceId);
+
+    ImGui::Text("Dedicated VRAM:");
+    ImGui::SameLine();
+    ImGui::TextColored(yellow, "%llu MB", dedicatedVramMB);
+
+    DXGI_QUERY_VIDEO_MEMORY_INFO mem = {};
+    IDXGIAdapter4* adapter = app->getD3D12()->getAdapter();
+    if (adapter && SUCCEEDED(adapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &mem)))
+    {
+        const float MB = 1024.0f * 1024.0f;
+
+        ImGui::Text("VRAM Budget:");
+        ImGui::SameLine();
+        ImGui::TextColored(yellow, "%.1f MB", mem.Budget / MB);
+
+        ImGui::Text("VRAM Usage:");
+        ImGui::SameLine();
+        ImGui::TextColored(yellow, "%.1f MB", mem.CurrentUsage / MB);
+
+        ImGui::Text("VRAM Available:");
+        ImGui::SameLine();
+        ImGui::TextColored(yellow, "%.1f MB", (mem.Budget > mem.CurrentUsage ? mem.Budget - mem.CurrentUsage : 0) / MB);
+
+        ImGui::Text("VRAM Reserved:");
+        ImGui::SameLine();
+        ImGui::TextColored(yellow, "%.1f MB", mem.CurrentReservation / MB);
+    }
+}
+
+void ModuleEditor::queryHardwareInfo()
+{
+    int regs[4];
+    char brand[49] = {};
+    for (int i = 0; i < 3; ++i)
+    {
+        __cpuid(regs, 0x80000002 + i);
+        memcpy(brand + 16 * i, regs, 16);
+    }
+    cpuBrand = brand;
+    size_t first = cpuBrand.find_first_not_of(' ');
+    if (first != std::string::npos)
+        cpuBrand = cpuBrand.substr(first);
+
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    cpuCount = (int)si.dwNumberOfProcessors;
+
+    MEMORYSTATUSEX ms = {};
+    ms.dwLength = sizeof(ms);
+    if (GlobalMemoryStatusEx(&ms))
+        totalRamMB = ms.ullTotalPhys / (1024 * 1024);
+
+    IDXGIAdapter4* adapter = app->getD3D12()->getAdapter();
+    DXGI_ADAPTER_DESC3 desc = {};
+    if (adapter && SUCCEEDED(adapter->GetDesc3(&desc)))
+    {
+        char name[256] = {};
+        WideCharToMultiByte(CP_UTF8, 0, desc.Description, -1, name, sizeof(name), nullptr, nullptr);
+        gpuName = name;
+        gpuVendorId = desc.VendorId;
+        gpuDeviceId = desc.DeviceId;
+        dedicatedVramMB = desc.DedicatedVideoMemory / (1024 * 1024);
+    }
+
+    LOG("CPU: %s (%d logical processors)", cpuBrand.c_str(), cpuCount);
+    LOG("RAM: %llu MB", totalRamMB);
+    LOG("GPU: %s (%llu MB VRAM)", gpuName.c_str(), dedicatedVramMB);
+}
+
+void ModuleEditor::setFullscreen(bool enable)
+{
+    if (enable)
+    {
+        windowedStyle = GetWindowLongPtr(hWnd, GWL_STYLE);
+        GetWindowRect(hWnd, &windowedRect);
+
+        MONITORINFO mi = {};
+        mi.cbSize = sizeof(mi);
+        GetMonitorInfo(MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST), &mi);
+
+        SetWindowLongPtr(hWnd, GWL_STYLE, windowedStyle & ~WS_OVERLAPPEDWINDOW);
+        SetWindowPos(hWnd, HWND_TOP,
+            mi.rcMonitor.left, mi.rcMonitor.top,
+            mi.rcMonitor.right - mi.rcMonitor.left,
+            mi.rcMonitor.bottom - mi.rcMonitor.top,
+            SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
+    }
+    else
+    {
+        SetWindowLongPtr(hWnd, GWL_STYLE, windowedStyle);
+        SetWindowPos(hWnd, nullptr,
+            windowedRect.left, windowedRect.top,
+            windowedRect.right - windowedRect.left,
+            windowedRect.bottom - windowedRect.top,
+            SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOOWNERZORDER);
+    }
+}
+
+void ModuleEditor::setResizable(bool enable)
+{
+    LONG_PTR style = GetWindowLongPtr(hWnd, GWL_STYLE);
+
+    if (enable)
+        style |= (WS_THICKFRAME | WS_MAXIMIZEBOX);
+    else
+        style &= ~(WS_THICKFRAME | WS_MAXIMIZEBOX);
+
+    SetWindowLongPtr(hWnd, GWL_STYLE, style);
+    SetWindowPos(hWnd, nullptr, 0, 0, 0, 0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+}
+
+void ModuleEditor::setClientSize(int width, int height)
+{
+    RECT rc = { 0, 0, width, height };
+    AdjustWindowRect(&rc, (DWORD)GetWindowLongPtr(hWnd, GWL_STYLE), FALSE);
+
+    SetWindowPos(hWnd, nullptr, 0, 0, rc.right - rc.left, rc.bottom - rc.top,
+        SWP_NOMOVE | SWP_NOZORDER);
 }

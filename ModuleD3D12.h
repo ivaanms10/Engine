@@ -12,7 +12,6 @@ public:
 	virtual bool init() override;
 	virtual bool cleanUp() override;
 
-	//Method for Exercise 1. 
 	virtual void preRender() override;
 	virtual void postRender() override;
 	void createCommandQueue();
@@ -26,8 +25,8 @@ public:
 
 	ID3D12Device5* getDevice() const { return device.Get(); }
 	ID3D12CommandQueue* getCommandQueue() const { return commandQueue.Get(); }
+	IDXGIAdapter4* getAdapter() const { return adapter.Get(); }
 
-	//Method for Exercise 2.
 	ID3D12GraphicsCommandList* getCommandList() const { return commandList.Get(); }
 	ID3D12CommandAllocator* getCommandAllocator() const { return allocators[currentIndex].Get(); }
 	ID3D12Resource* getBackBuffer() const { return backBuffers[currentIndex].Get(); }
