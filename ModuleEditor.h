@@ -21,6 +21,7 @@ private:
     void updateFrameStats();
     void drawWindowOptions();
     void drawHardware();
+    void drawAbout();
     void queryHardwareInfo();
     void setFullscreen(bool enable);
     void setResizable(bool enable);

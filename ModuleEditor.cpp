@@ -9,6 +9,11 @@
 #include <intrin.h> 
 #include <cfloat>
 
+static const char* ENGINE_NAME = "Engine UPC";                                  
+static const char* ENGINE_DESCRIPTION = "A DirectX 12 game engine with an ImGui-based editor, built for a Master's degree in videogame development.";
+static const char* ENGINE_AUTHOR = "Ivan Morales Sanchez";                              
+static const char* ENGINE_LICENSE = "MIT License";                             
+
 static void openBrowser(const char* url)
 {
     ShellExecuteA(nullptr, "open", url, nullptr, nullptr, SW_SHOWNORMAL);
@@ -33,6 +38,10 @@ void ModuleEditor::render()
         
     if (showConfig) {
         drawConfiguration();
+    }
+
+    if (showAbout) {
+        drawAbout();
     }
         
     if (showDemo) {
@@ -400,4 +409,70 @@ void ModuleEditor::setClientSize(int width, int height)
 
     SetWindowPos(hWnd, nullptr, 0, 0, rc.right - rc.left, rc.bottom - rc.top,
         SWP_NOMOVE | SWP_NOZORDER);
+}
+
+void ModuleEditor::drawAbout()
+{
+    ImGui::SetNextWindowSize(ImVec2(520, 0), ImGuiCond_FirstUseEver);
+
+    if (!ImGui::Begin("About", &showAbout, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::End();
+        return;
+    }
+
+    ImGui::Text("%s", ENGINE_NAME);
+    ImGui::TextWrapped("%s", ENGINE_DESCRIPTION);
+
+    ImGui::Separator();
+
+    ImGui::Text("Author:");
+    ImGui::SameLine();
+    ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "%s", ENGINE_AUTHOR);
+
+    ImGui::Separator();
+    ImGui::Text("Libraries");
+
+    char imguiVersion[32];
+    snprintf(imguiVersion, sizeof(imguiVersion), "%s", IMGUI_VERSION);
+
+    char dxmathVersion[32];
+    snprintf(dxmathVersion, sizeof(dxmathVersion), "%d.%02d", DIRECTX_MATH_VERSION / 100, DIRECTX_MATH_VERSION % 100);
+
+    struct Library { const char* name; const char* version; const char* url; };
+    const Library libraries[] =
+    {
+        { "Dear ImGui (docking)", imguiVersion,   "https://github.com/ocornut/imgui" },
+        { "DirectXMath",          dxmathVersion,  "https://github.com/microsoft/DirectXMath" },
+        { "DirectX 12 / DXGI",    "Windows SDK",  "https://learn.microsoft.com/windows/win32/direct3d12" },
+        { "DirectXTK (SimpleMath)", "provided by course",          "https://github.com/microsoft/DirectXTK12" },
+        { "DirectXTex",           "194",            "https://github.com/microsoft/DirectXTex" },   
+        { "ImGuizmo",             "1.91.3 WIP",            "https://github.com/CedricGuillemet/ImGuizmo" },
+        { "debug_draw",           "header-only",            "https://github.com/glampert/debug-draw" },
+    };
+
+    if (ImGui::BeginTable("libraries", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV))
+    {
+        ImGui::TableSetupColumn("Name");
+        ImGui::TableSetupColumn("Version", ImGuiTableColumnFlags_WidthFixed, 120.0f);
+
+        for (const Library& lib : libraries)
+        {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextLinkOpenURL(lib.name, lib.url);
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(lib.version);
+        }
+
+        ImGui::EndTable();
+    }
+
+    ImGui::Separator();
+
+    ImGui::Text("License:");
+    ImGui::SameLine();
+    ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "%s", ENGINE_LICENSE);
+
+    ImGui::End();
 }
