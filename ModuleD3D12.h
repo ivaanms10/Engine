@@ -6,6 +6,8 @@
 class ModuleD3D12 : public Module
 {
 public:
+	static constexpr DXGI_FORMAT DEPTH_FORMAT = DXGI_FORMAT_D32_FLOAT;
+
 	ModuleD3D12(HWND hWnd);
 	~ModuleD3D12() override;
 
@@ -22,6 +24,7 @@ public:
 	void waitForFence(UINT64 value);
 	void waitForGPU();
 	void resize();
+	void createDepthStencil();
 
 	ID3D12Device5* getDevice() const { return device.Get(); }
 	ID3D12CommandQueue* getCommandQueue() const { return commandQueue.Get(); }
@@ -32,6 +35,7 @@ public:
 	ID3D12Resource* getBackBuffer() const { return backBuffers[currentIndex].Get(); }
 	ImGuiPass* getImGuiPass() const { return imguiPass.get(); }
 	D3D12_CPU_DESCRIPTOR_HANDLE getRenderTargetDescriptor() const;
+	D3D12_CPU_DESCRIPTOR_HANDLE getDepthStencilDescriptor() const;
 
 private: 
 	ComPtr<IDXGIFactory6> factory;
@@ -45,6 +49,8 @@ private:
 	ComPtr<ID3D12CommandQueue> commandQueue;
 	ComPtr<IDXGISwapChain3> swapChain;
 	ComPtr<ID3D12DescriptorHeap> rtvHeap;
+	ComPtr<ID3D12DescriptorHeap> dsvHeap;
+	ComPtr<ID3D12Resource> depthStencilBuffer;
 	ComPtr<ID3D12Resource> backBuffers[FRAME_COUNT];
 	ComPtr<ID3D12CommandAllocator> allocators[FRAME_COUNT];
 	ComPtr<ID3D12GraphicsCommandList> commandList;
