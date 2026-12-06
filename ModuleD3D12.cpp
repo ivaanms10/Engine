@@ -126,9 +126,7 @@ void ModuleD3D12::createRTVs()
 //Method to create the depth stencil buffer and its view.
 void ModuleD3D12::createDepthStencil()
 {
-	// El heap del DSV (no shader visible) solo se crea la primera vez
-	if (!dsvHeap)
-	{
+	if (!dsvHeap){
 		D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
 		heapDesc.NumDescriptors = 1;
 		heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
@@ -136,30 +134,22 @@ void ModuleD3D12::createDepthStencil()
 		device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&dsvHeap));
 	}
 
-	// Mismo tamaño que los back buffers
 	D3D12_RESOURCE_DESC backDesc = backBuffers[0]->GetDesc();
 
-	// Soltamos el buffer anterior (en resize) antes de crear el nuevo
 	depthStencilBuffer.Reset();
 
 	CD3DX12_HEAP_PROPERTIES heapProps(D3D12_HEAP_TYPE_DEFAULT);
-	CD3DX12_RESOURCE_DESC desc = CD3DX12_RESOURCE_DESC::Tex2D(DEPTH_FORMAT, backDesc.Width, backDesc.Height,
-		1, 1, 1, 0, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
+	CD3DX12_RESOURCE_DESC desc = CD3DX12_RESOURCE_DESC::Tex2D(DEPTH_FORMAT, backDesc.Width, backDesc.Height, 1, 1, 1, 0, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
 
-	// Valor de limpieza óptimo: 1.0 = plano lejano (con el test LESS por defecto)
 	D3D12_CLEAR_VALUE clearValue = {};
 	clearValue.Format = DEPTH_FORMAT;
 	clearValue.DepthStencil.Depth = 1.0f;
 	clearValue.DepthStencil.Stencil = 0;
 
-	device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc,
-		D3D12_RESOURCE_STATE_DEPTH_WRITE, &clearValue, IID_PPV_ARGS(&depthStencilBuffer));
+	device->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_DEPTH_WRITE, &clearValue, IID_PPV_ARGS(&depthStencilBuffer));
 	depthStencilBuffer->SetName(L"Depth Buffer");
 
-	// nullptr = descriptor por defecto
 	device->CreateDepthStencilView(depthStencilBuffer.Get(), nullptr, dsvHeap->GetCPUDescriptorHandleForHeapStart());
-
-	LOG("Depth buffer created: %llux%u", backDesc.Width, backDesc.Height);
 }
 
 //Method to create the command objects.
@@ -225,7 +215,6 @@ void ModuleD3D12::resize()
 
 	waitForGPU();
 
-	// Hay que soltar los back buffers antes de ResizeBuffers
 	for (UINT i = 0; i < FRAME_COUNT; ++i) {
 		backBuffers[i].Reset();
 	}

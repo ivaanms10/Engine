@@ -8,7 +8,14 @@
 
 bool Exercise2::init()
 {
-    return createVertexBuffer() && createRootSignature() && createPSO();
+    if (!(createVertexBuffer() && createRootSignature() && createPSO())) {
+        return false;
+    }
+
+    ModuleD3D12* d3d12 = app->getD3D12();
+    debugDraw = std::make_unique<DebugDrawPass>(d3d12->getDevice(), d3d12->getCommandQueue());
+
+    return true;
 }
 
 bool Exercise2::createVertexBuffer()
@@ -117,7 +124,12 @@ void Exercise2::render()
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
     commandList->DrawInstanced(3, 1, 0, 0);
 
-    commandList->OMSetRenderTargets(1, &rtv, FALSE, nullptr);  
+    dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f, dd::colors::LightGray);
+    dd::axisTriad(ddConvert(Matrix::Identity), 0.1f, 1.0f);
+
+    debugDraw->record(commandList, UINT(target.Width), UINT(target.Height), view, proj);
+
+    commandList->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
     d3d12->getImGuiPass()->record(commandList);
 
     barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(),
