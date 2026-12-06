@@ -35,8 +35,11 @@ bool Exercise2::createVertexBuffer()
 
 bool Exercise2::createRootSignature()
 {
+    CD3DX12_ROOT_PARAMETER rootParameters[1];
+    rootParameters[0].InitAsConstants(sizeof(Matrix) / sizeof(UINT32), 0, 0, D3D12_SHADER_VISIBILITY_VERTEX);
+
     CD3DX12_ROOT_SIGNATURE_DESC desc = {};
-    desc.Init(0, nullptr, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+    desc.Init(1, rootParameters, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
 
     ComPtr<ID3DBlob> blob;
     if (FAILED(D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr)))
@@ -88,7 +91,7 @@ void Exercise2::render()
     D3D12_RECT scissor{ 0, 0, LONG(target.Width), LONG(target.Height) };
 
     D3D12_CPU_DESCRIPTOR_HANDLE rtv = d3d12->getRenderTargetDescriptor();
-    float clearColor[] = { 0.2f, 0.2f, 0.2f, 1.0f }; // gris, para que se vea el triángulo rojo
+    float clearColor[] = { 0.2f, 0.2f, 0.2f, 1.0f };
 
     commandList->RSSetViewports(1, &viewport);
     commandList->RSSetScissorRects(1, &scissor);
@@ -96,6 +99,11 @@ void Exercise2::render()
     commandList->ClearRenderTargetView(rtv, clearColor, 0, nullptr);
 
     commandList->SetGraphicsRootSignature(rootSignature.Get());
+
+    Matrix mvp = Matrix::Identity;
+    mvp = mvp.Transpose();
+    commandList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
+
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
     commandList->DrawInstanced(3, 1, 0, 0);
