@@ -1,4 +1,4 @@
-float4 main() : SV_TARGET
+float4 main(float2 coords : TEXCOORD) : SV_TARGET
 {
-    return float4(1.0, 0.0, 0.0, 1.0);
+    return float4(coords, 0.0f, 1.0f);
 }

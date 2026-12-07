@@ -20,18 +20,25 @@ bool Exercise2::init()
 
 bool Exercise2::createVertexBuffer()
 {
-    struct Vertex { float x, y, z; };
-
-    Vertex vertices[3] =
-    {
-        { -1.0f, -1.0f, 0.0f },
-        {  0.0f,  1.0f, 0.0f },
-        {  1.0f, -1.0f, 0.0f }
+    struct Vertex{
+        Vector3 position;
+        Vector2 uv;
     };
 
-    vertexBuffer = app->getResources()->createDefaultBuffer(vertices, sizeof(vertices), "TriangleVB");
-    if (!vertexBuffer)
-        return false;
+    static Vertex vertices[6] =
+    {
+        { Vector3(-1.0f, -1.0f, 0.0f), Vector2(-0.2f,  1.2f) },
+        { Vector3(-1.0f,  1.0f, 0.0f), Vector2(-0.2f, -0.2f) },
+        { Vector3(1.0f,  1.0f, 0.0f), Vector2(1.2f, -0.2f) },
+        { Vector3(-1.0f, -1.0f, 0.0f), Vector2(-0.2f,  1.2f) },
+        { Vector3(1.0f,  1.0f, 0.0f), Vector2(1.2f, -0.2f) },
+        { Vector3(1.0f, -1.0f, 0.0f), Vector2(1.2f,  1.2f) }
+    };
+
+    vertexBuffer = app->getResources()->createDefaultBuffer(vertices, sizeof(vertices), "QuadVB");
+    if (!vertexBuffer) {
+		return false;
+    }
 
     vertexBufferView.BufferLocation = vertexBuffer->GetGPUVirtualAddress();
     vertexBufferView.StrideInBytes = sizeof(Vertex);
@@ -60,7 +67,8 @@ bool Exercise2::createPSO()
 {
     D3D12_INPUT_ELEMENT_DESC inputLayout[] =
     {
-        { "MY_POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 }
+        { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
+        { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,    0, D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 }
     };
 
     auto dataVS = DX::ReadData(L"Exercise2VS.cso");
@@ -122,7 +130,7 @@ void Exercise2::render()
     commandList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
-    commandList->DrawInstanced(3, 1, 0, 0);
+    commandList->DrawInstanced(6, 1, 0, 0);
 
     dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f, dd::colors::LightGray);
     dd::axisTriad(ddConvert(Matrix::Identity), 0.1f, 1.0f);
