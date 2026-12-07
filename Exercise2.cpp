@@ -5,6 +5,7 @@
 #include "ModuleResources.h"
 #include "ReadData.h"
 #include "imgui.h"
+#include "ModuleCamera.h"
 
 bool Exercise2::init()
 {
@@ -117,12 +118,13 @@ void Exercise2::render()
     commandList->ClearRenderTargetView(rtv, clearColor, 0, nullptr);
     commandList->ClearDepthStencilView(dsv, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);   
 
-    
+    ModuleCamera* camera = app->getCamera();
+
     Matrix model = Matrix::Identity;
-    Matrix view = Matrix::CreateLookAt(Vector3(0.0f, 3.0f, 6.0f), Vector3::Zero, Vector3::Up);
+    Matrix view = camera->getView();
 
     float aspect = float(target.Width) / float(target.Height);
-    Matrix proj = Matrix::CreatePerspectiveFieldOfView(XM_PIDIV4, aspect, 0.1f, 1000.0f);
+    Matrix proj = camera->getProjection(aspect);
 
     Matrix mvp = (model * view * proj).Transpose();
 

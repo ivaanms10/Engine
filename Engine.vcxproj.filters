@@ -23,6 +23,7 @@
     <ClCompile Include="ModuleResources.cpp" />
     <ClCompile Include="Exercise2.cpp" />
     <ClCompile Include="ModuleEditor.cpp" />
+    <ClCompile Include="ModuleCamera.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="3rdParty\imgui-1.89.8\backends\imgui_impl_win32.h" />
@@ -56,6 +57,7 @@
     <ClInclude Include="ModuleResources.h" />
     <ClInclude Include="Exercise2.h" />
     <ClInclude Include="ModuleEditor.h" />
+    <ClInclude Include="ModuleCamera.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Engine.rc" />
