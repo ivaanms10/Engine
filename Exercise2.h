@@ -19,4 +19,5 @@ private:
     ComPtr<ID3D12RootSignature> rootSignature;
     ComPtr<ID3D12PipelineState> pso;
     std::unique_ptr<DebugDrawPass> debugDraw;
+    ComPtr<ID3D12Resource> texture;
 };

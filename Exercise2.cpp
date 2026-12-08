@@ -9,8 +9,14 @@
 
 bool Exercise2::init()
 {
-    if (!(createVertexBuffer() && createRootSignature() && createPSO())) {
+    if (!(createVertexBuffer() && createRootSignature() && createPSO()))
         return false;
+
+    texture = app->getResources()->createTextureFromFile(L"../Game/Assets/Textures/dog.dds", "DogTexture");
+    if (texture)
+    {
+        D3D12_RESOURCE_DESC texDesc = texture->GetDesc();
+        LOG("Texture loaded: %llux%u, %u mip levels", texDesc.Width, texDesc.Height, texDesc.MipLevels);
     }
 
     ModuleD3D12* d3d12 = app->getD3D12();
