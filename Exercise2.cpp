@@ -9,13 +9,14 @@
 #include "ModuleShaderDescriptors.h"
 #include "ModuleSampler.h"
 
+// Initializes the exercise by creating the vertex buffer, root signature, and PSO
 bool Exercise2::init()
 {
     if (!(createVertexBuffer() && createRootSignature() && createPSO())) {
         return false;
     }
 
-    texture = app->getResources()->createTextureFromFile(L"../Game/Assets/Textures/dog.dds", "DogTexture");
+    texture = app->getResources()->createTextureFromFile(getResourcePath(L"Assets/Textures/dog.dds"), "DogTexture");
     if (texture){
         D3D12_RESOURCE_DESC texDesc = texture->GetDesc();
         LOG("Texture loaded: %llux%u, %u mip levels", texDesc.Width, texDesc.Height, texDesc.MipLevels);
@@ -29,6 +30,7 @@ bool Exercise2::init()
     return true;
 }
 
+// Creates the vertex buffer for the quad
 bool Exercise2::createVertexBuffer()
 {
     struct Vertex{
@@ -36,7 +38,7 @@ bool Exercise2::createVertexBuffer()
         Vector2 uv;
     };
 
-    static Vertex vertices[6] =
+    static const Vertex vertices[6] =
     {
         { Vector3(-1.0f, -1.0f, 0.0f), Vector2(-0.2f,  1.2f) },
         { Vector3(-1.0f,  1.0f, 0.0f), Vector2(-0.2f, -0.2f) },
@@ -58,6 +60,7 @@ bool Exercise2::createVertexBuffer()
     return true;
 }
 
+// Creates the root signature for the graphics pipeline
 bool Exercise2::createRootSignature()
 {
     CD3DX12_ROOT_PARAMETER rootParameters[3];
@@ -82,6 +85,7 @@ bool Exercise2::createRootSignature()
     return SUCCEEDED(app->getD3D12()->getDevice()->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&rootSignature)));
 }
 
+// Creates the graphics pipeline state object (PSO)
 bool Exercise2::createPSO()
 {
     D3D12_INPUT_ELEMENT_DESC inputLayout[] =
@@ -90,8 +94,8 @@ bool Exercise2::createPSO()
         { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,    0, D3D12_APPEND_ALIGNED_ELEMENT, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 }
     };
 
-    auto dataVS = DX::ReadData(L"Exercise2VS.cso");
-    auto dataPS = DX::ReadData(L"Exercise2PS.cso");
+    auto dataVS = DX::ReadData(getResourcePath(L"Exercise2VS.cso").c_str());
+    auto dataPS = DX::ReadData(getResourcePath(L"Exercise2PS.cso").c_str());
 
     D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc = {};
     psoDesc.InputLayout = { inputLayout, UINT(std::size(inputLayout)) };
@@ -132,10 +136,11 @@ namespace
     const char* const ADDRESS_NAMES[] = { "Wrap", "Mirror", "Clamp", "Border" };
 }
 
+// Draws the options window using ImGui
 void Exercise2::drawOptionsUI()
 {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + 10.0f, viewport->WorkPos.y + 10.0f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + 10.0f, viewport->WorkPos.y + ImGui::GetFrameHeight() + 10.0f), ImGuiCond_FirstUseEver);
 
     if (ImGui::Begin("Texture Viewer Options", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
@@ -187,13 +192,13 @@ void Exercise2::render()
     auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
     commandList->ResourceBarrier(1, &barrier);
 
-    D3D12_RESOURCE_DESC target = d3d12->getBackBuffer()->GetDesc();
-    D3D12_VIEWPORT viewport{ 0.0f, 0.0f, float(target.Width), float(target.Height), 0.0f, 1.0f };
-    D3D12_RECT scissor{ 0, 0, LONG(target.Width), LONG(target.Height) };
+    const D3D12_RESOURCE_DESC target = d3d12->getBackBuffer()->GetDesc();
+    const D3D12_VIEWPORT viewport{ 0.0f, 0.0f, float(target.Width), float(target.Height), 0.0f, 1.0f };
+    const D3D12_RECT scissor{ 0, 0, LONG(target.Width), LONG(target.Height) };
 
-    D3D12_CPU_DESCRIPTOR_HANDLE rtv = d3d12->getRenderTargetDescriptor();
-    D3D12_CPU_DESCRIPTOR_HANDLE dsv = d3d12->getDepthStencilDescriptor();      
-    float clearColor[] = { 0.2f, 0.2f, 0.2f, 1.0f };
+    const D3D12_CPU_DESCRIPTOR_HANDLE rtv = d3d12->getRenderTargetDescriptor();
+    const D3D12_CPU_DESCRIPTOR_HANDLE dsv = d3d12->getDepthStencilDescriptor();      
+    const float clearColor[] = { 0.2f, 0.2f, 0.2f, 1.0f };
 
     commandList->RSSetViewports(1, &viewport);
     commandList->RSSetScissorRects(1, &scissor);
@@ -201,15 +206,15 @@ void Exercise2::render()
     commandList->ClearRenderTargetView(rtv, clearColor, 0, nullptr);
     commandList->ClearDepthStencilView(dsv, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);   
 
-    ModuleCamera* camera = app->getCamera();
+    const ModuleCamera* camera = app->getCamera();
 
-    Matrix model = Matrix::Identity;
-    Matrix view = camera->getView();
+    const Matrix model = Matrix::Identity;
+    const Matrix view = camera->getView();
 
-    float aspect = float(target.Width) / float(target.Height);
-    Matrix proj = camera->getProjection(aspect);
+    const float aspect = float(target.Width) / float(target.Height);
+    const Matrix proj = camera->getProjection(aspect);
 
-    Matrix mvp = (model * view * proj).Transpose();
+    const Matrix mvp = (model * view * proj).Transpose();
 
     commandList->SetGraphicsRootSignature(rootSignature.Get());
     commandList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);

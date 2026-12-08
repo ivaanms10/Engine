@@ -43,12 +43,14 @@ namespace
     }
 }
 
+// Initializes the camera module and resets its position and orientation
 bool ModuleCamera::init()
 {
     reset();
     return true;
 }
 
+// Resets the camera's position and orientation to default values
 void ModuleCamera::reset()
 {
     position = Vector3(0.0f, 3.0f, 6.0f);
@@ -56,16 +58,19 @@ void ModuleCamera::reset()
     updateView();
 }
 
+// Returns the projection matrix based on the camera's field of view, aspect ratio, and near/far planes
 Matrix ModuleCamera::getProjection(float aspect) const
 {
     return Matrix::CreatePerspectiveFieldOfView(FOV_Y, aspect, NEAR_PLANE, FAR_PLANE);
 }
 
+// Sets the camera's position to focus on the target point at a fixed distance
 void ModuleCamera::focus()
 {
     position = target - getForward() * FOCUS_DISTANCE;
 }
 
+// Updates the camera's position and orientation based on user input and time delta
 void ModuleCamera::update()
 {
     const ImGuiIO& io = ImGui::GetIO();
@@ -116,6 +121,7 @@ void ModuleCamera::update()
     updateView();
 }
 
+// Sets the camera mode and updates the mouse mode accordingly
 void ModuleCamera::setMode(Mode newMode)
 {
     mode = newMode;
@@ -127,6 +133,7 @@ void ModuleCamera::setMode(Mode newMode)
     }
 }
 
+// Sets the camera to look at a specific point in world space
 void ModuleCamera::lookAt(const Vector3& point)
 {
     Vector3 direction = point - position;
@@ -139,12 +146,14 @@ void ModuleCamera::lookAt(const Vector3& point)
     pitch = asinf(direction.y);
 }
 
+// Returns the forward direction vector based on the current yaw and pitch angles
 Vector3 ModuleCamera::getForward() const
 {
     const Quaternion rotation = Quaternion::CreateFromYawPitchRoll(yaw, pitch, 0.0f);
     return Vector3::Transform(Vector3::Forward, rotation);
 }
 
+// Updates the view matrix based on the current position and orientation of the camera
 void ModuleCamera::updateView()
 {
     view = Matrix::CreateLookAt(position, position + getForward(), Vector3::Up);

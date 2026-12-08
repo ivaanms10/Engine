@@ -1,9 +1,6 @@
 #include "Globals.h"
 #include "ModuleD3D12.h"
-#include "imgui.h"
 #include "Application.h"
-#include "ModuleResources.h"
-#include "ReadData.h"
 
 //Constructor
 ModuleD3D12::ModuleD3D12(HWND hWnd) : hWnd(hWnd)
@@ -15,11 +12,10 @@ ModuleD3D12::~ModuleD3D12()
 {
 }
 
-
+//Method to initialize the Direct3D 12 module.
 bool ModuleD3D12::init()
 {
 	LOG("ModuleD3D12 init");
-	OutputDebugStringA("ModuleD3D12 init\n");
 
 	#if defined(_DEBUG)
 		ComPtr<ID3D12Debug> debugInterface;
@@ -62,10 +58,16 @@ bool ModuleD3D12::init()
 	return true;
 }
 
-
+//Method to clean up the Direct3D 12 module.
 bool ModuleD3D12::cleanUp()
 {
 	waitForGPU();
+
+	if (fenceEvent){
+		CloseHandle(fenceEvent);
+		fenceEvent = nullptr;
+	}
+
 	imguiPass.reset();
 	return true;
 }

@@ -6,13 +6,13 @@ class ModuleShaderDescriptors : public Module
 {
 public:
     bool init() override;
+    void reset() { nextFreeSlot = 0; }
 
-    UINT allocateDescriptor();
+    UINT allocateDescriptor();                       
     UINT createSRV(ID3D12Resource* texture);
     D3D12_CPU_DESCRIPTOR_HANDLE getCPUHandle(UINT index) const;
     D3D12_GPU_DESCRIPTOR_HANDLE getGPUHandle(UINT index) const;
     ID3D12DescriptorHeap* getHeap() const { return heap.Get(); }
-    void reset() { nextFreeSlot = 0; }
 
 private:
     static const UINT MAX_DESCRIPTORS = 256;

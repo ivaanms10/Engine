@@ -1,5 +1,7 @@
 #include "Globals.h"
 
+#include <filesystem>
+
 static const size_t MAX_LOG_LINES = 1000;
 
 static std::deque<std::string>& logBuffer()
@@ -44,4 +46,34 @@ void log(const char file[], int line, const char* format, ...)
 		buffer.pop_front();
 	}
 		
+}
+
+std::wstring getResourcePath(const wchar_t* relativePath)
+{
+	namespace fs = std::filesystem;
+
+	wchar_t exePath[MAX_PATH] = {};
+	GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+
+	std::error_code error;
+
+	for (fs::path dir = fs::path(exePath).parent_path(); !dir.empty(); dir = dir.parent_path())
+	{
+		const fs::path direct = dir / relativePath;
+		if (fs::exists(direct, error)) {
+			return direct.wstring();
+		}
+
+		const fs::path inGame = dir / L"Game" / relativePath;
+		if (fs::exists(inGame, error)) {
+			return inGame.wstring();
+		}
+
+		if (dir == dir.parent_path()) {
+			break;
+		}
+	}
+
+	LOG("Resource not found: %ls", relativePath);
+	return relativePath;                  
 }

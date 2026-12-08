@@ -3,6 +3,8 @@
 #include "Application.h"
 #include "ModuleD3D12.h"
 
+
+//Method to initialize the sampler descriptor heap and create sampler descriptors for each combination of filter and address mode.
 bool ModuleSampler::init()
 {
     ID3D12Device* device = app->getD3D12()->getDevice();
@@ -58,11 +60,15 @@ bool ModuleSampler::init()
     return true;
 }
 
+
+//Methods to get the CPU and GPU handles for a sampler descriptor in the heap, based on the index or filter/address combination.
 D3D12_CPU_DESCRIPTOR_HANDLE ModuleSampler::getCPUHandle(int index) const
 {
     return CD3DX12_CPU_DESCRIPTOR_HANDLE(samplerHeap->GetCPUDescriptorHandleForHeapStart(), index, samplerDescriptorSize);
 }
 
+
+//Methods to get the CPU and GPU handles for a sampler descriptor in the heap, based on the index or filter/address combination.
 D3D12_GPU_DESCRIPTOR_HANDLE ModuleSampler::getGPUHandle(int filter, int address) const
 {
     return CD3DX12_GPU_DESCRIPTOR_HANDLE(samplerHeap->GetGPUDescriptorHandleForHeapStart(), filter * ADDRESS_COUNT + address, samplerDescriptorSize);

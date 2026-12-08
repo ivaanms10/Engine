@@ -1,12 +1,14 @@
 #pragma once
 
 #include "Module.h"
+
+#include <array>
 #include <string>
 
 class ModuleEditor : public Module
 {
 public:
-    ModuleEditor(HWND hWnd) : hWnd(hWnd) {}
+    explicit ModuleEditor(HWND hWnd) : hWnd(hWnd) {}
     ~ModuleEditor() override = default;
 
     bool init() override;
@@ -18,31 +20,34 @@ private:
     void drawMainMenuBar();
     void drawConsole();
     void drawConfiguration();
-    void updateFrameStats();
     void drawWindowOptions();
-    void drawHardware();
+    void drawHardware() const;
     void drawAbout();
+    void updateFrameStats();
     void queryHardwareInfo();
     void setFullscreen(bool enable);
-    void setResizable(bool enable);
-    void setClientSize(int width, int height);
+    void setResizable(bool enable) const;
+    void setClientSize(int width, int height) const;
 
-    //Console
+private:
+    HWND hWnd = nullptr;
+
     bool showDemo = false;
     bool showAbout = false;
     bool showConsole = true;
+    bool showConfig = true;
+
+    // Console
     bool consoleAutoScroll = true;
     ImGuiTextFilter consoleFilter;
 
-	//Configuration
-    bool showConfig = true;
+    // FPS
     static constexpr int HISTORY_SIZE = 100;
-    float fpsLog[HISTORY_SIZE] = {};
-    float msLog[HISTORY_SIZE] = {};
-    int historyOffset = 0;
+    std::array<float, HISTORY_SIZE> fpsLog = {};
+    std::array<float, HISTORY_SIZE> msLog = {};
+    int historyOffset = 0;           
 
-	//Hardware info
-    HWND hWnd = nullptr;
+    // Window options
     bool fullscreen = false;
     bool resizable = true;
     int winWidth = 0;
@@ -52,6 +57,8 @@ private:
     bool pendingSize = false;
     RECT windowedRect = {};
     LONG_PTR windowedStyle = 0;
+
+    // Hardware information
     std::string cpuBrand;
     std::string gpuName;
     int cpuCount = 0;

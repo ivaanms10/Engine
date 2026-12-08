@@ -3,6 +3,7 @@
 #include "Application.h"
 #include "ModuleD3D12.h"
 
+// Initialize the shader descriptor heap
 bool ModuleShaderDescriptors::init()
 {
     ID3D12Device* device = app->getD3D12()->getDevice();
@@ -22,12 +23,14 @@ bool ModuleShaderDescriptors::init()
     return true;
 }
 
+// Allocate a new descriptor and return its index
 UINT ModuleShaderDescriptors::allocateDescriptor()
 {
     assert(nextFreeSlot < MAX_DESCRIPTORS);
     return nextFreeSlot++;
 }
 
+// Create a shader resource view (SRV) for the given texture and return its descriptor index
 UINT ModuleShaderDescriptors::createSRV(ID3D12Resource* texture)
 {
     UINT index = allocateDescriptor();
@@ -36,11 +39,13 @@ UINT ModuleShaderDescriptors::createSRV(ID3D12Resource* texture)
     return index;
 }
 
+// Create a constant buffer view (CBV) for the given buffer and return its descriptor index
 D3D12_CPU_DESCRIPTOR_HANDLE ModuleShaderDescriptors::getCPUHandle(UINT index) const
 {
     return CD3DX12_CPU_DESCRIPTOR_HANDLE(heap->GetCPUDescriptorHandleForHeapStart(), index, descriptorSize);
 }
 
+// Get the GPU descriptor handle for the given index
 D3D12_GPU_DESCRIPTOR_HANDLE ModuleShaderDescriptors::getGPUHandle(UINT index) const
 {
     return CD3DX12_GPU_DESCRIPTOR_HANDLE(heap->GetGPUDescriptorHandleForHeapStart(), index, descriptorSize);
