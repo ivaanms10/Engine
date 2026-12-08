@@ -11,6 +11,7 @@ class ModuleD3D12;
 class ModuleResources;
 class ModuleCamera;
 class ModuleShaderDescriptors;
+class ModuleSampler;
 
 class Application
 {
@@ -35,6 +36,7 @@ public:
 	ModuleResources* getResources() const { return resources; } //Method to get the pointer to the Resources module.
     ModuleCamera* getCamera() const { return camera; } //Method to get the pointer to the Camera module.
 	ModuleShaderDescriptors* getShaderDescriptors() const { return shaderDescriptors; } //Method to get the pointer to the ShaderDescriptors module.
+	ModuleSampler* getSampler() const { return sampler; } //Method to get the pointer to the Sampler module.
 
 private:
     enum { MAX_FPS_TICKS = 30 };
@@ -53,6 +55,7 @@ private:
 	ModuleResources* resources = nullptr; //Pointer to the Resources module.
     ModuleCamera* camera = nullptr; //Pointer to the Camera module.
     ModuleShaderDescriptors* shaderDescriptors = nullptr; //Pointer to the Shader Descriptors module.
+	ModuleSampler* sampler = nullptr; //Pointer to the Sampler module.
 };
 
 extern Application* app;

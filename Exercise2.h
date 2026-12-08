@@ -2,6 +2,7 @@
 
 #include "Module.h"
 #include "DebugDrawPass.h" 
+#include "ModuleSampler.h"
 
 class Exercise2 : public Module
 {
@@ -13,6 +14,7 @@ private:
     bool createVertexBuffer();
     bool createRootSignature();
     bool createPSO();
+    void drawSamplerUI();
 
     ComPtr<ID3D12Resource> vertexBuffer;
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView = {};
@@ -21,4 +23,6 @@ private:
     std::unique_ptr<DebugDrawPass> debugDraw;
     ComPtr<ID3D12Resource> texture;
     UINT textureSRV = 0;
+    int filterMode = ModuleSampler::FILTER_LINEAR;
+    int addressMode = ModuleSampler::ADDRESS_WRAP;
 };

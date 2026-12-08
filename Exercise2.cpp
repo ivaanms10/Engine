@@ -7,6 +7,7 @@
 #include "imgui.h"
 #include "ModuleCamera.h"
 #include "ModuleShaderDescriptors.h"
+#include "ModuleSampler.h"
 
 bool Exercise2::init()
 {
@@ -59,22 +60,23 @@ bool Exercise2::createVertexBuffer()
 
 bool Exercise2::createRootSignature()
 {
-    CD3DX12_ROOT_PARAMETER rootParameters[2];
+    CD3DX12_ROOT_PARAMETER rootParameters[3];
     rootParameters[0].InitAsConstants(sizeof(Matrix) / sizeof(UINT32), 0, 0, D3D12_SHADER_VISIBILITY_VERTEX);
 
-    CD3DX12_DESCRIPTOR_RANGE tableRange;
-    tableRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0);
-    rootParameters[1].InitAsDescriptorTable(1, &tableRange, D3D12_SHADER_VISIBILITY_PIXEL);
+    CD3DX12_DESCRIPTOR_RANGE srvRange;
+    srvRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0);
+    rootParameters[1].InitAsDescriptorTable(1, &srvRange, D3D12_SHADER_VISIBILITY_PIXEL);
 
-    CD3DX12_STATIC_SAMPLER_DESC linearWrapSampler;
-    linearWrapSampler.Init(0, D3D12_FILTER_MIN_MAG_MIP_LINEAR, D3D12_TEXTURE_ADDRESS_MODE_WRAP, D3D12_TEXTURE_ADDRESS_MODE_WRAP, D3D12_TEXTURE_ADDRESS_MODE_WRAP);
+    CD3DX12_DESCRIPTOR_RANGE sampRange;
+    sampRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER, 1, 0, 0);
+    rootParameters[2].InitAsDescriptorTable(1, &sampRange, D3D12_SHADER_VISIBILITY_PIXEL);
 
     CD3DX12_ROOT_SIGNATURE_DESC desc = {};
-    desc.Init(2, rootParameters, 1, &linearWrapSampler, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+    desc.Init(3, rootParameters, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
 
     ComPtr<ID3DBlob> blob;
     if (FAILED(D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr))) {
-		return false;
+        return false;
     }
 
     return SUCCEEDED(app->getD3D12()->getDevice()->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&rootSignature)));
@@ -109,12 +111,28 @@ bool Exercise2::createPSO()
     return SUCCEEDED(app->getD3D12()->getDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pso)));
 }
 
+void Exercise2::drawSamplerUI()
+{
+    static const char* filterNames[] = { "Point", "Linear", "Anisotropic (16x)" };
+    static const char* addressNames[] = { "Wrap", "Mirror", "Clamp", "Border" };
+
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.75f, vp->WorkPos.y + vp->WorkSize.y * 0.83f), ImGuiCond_FirstUseEver);
+
+    if (ImGui::Begin("Texture Sampler")){
+        ImGui::Combo("Filter", &filterMode, filterNames, IM_ARRAYSIZE(filterNames));
+        ImGui::Combo("Address mode", &addressMode, addressNames, IM_ARRAYSIZE(addressNames));
+    }
+    ImGui::End();
+}
+
 void Exercise2::render()
 {
     ModuleD3D12* d3d12 = app->getD3D12();
     ID3D12GraphicsCommandList* commandList = d3d12->getCommandList();
 
     commandList->Reset(d3d12->getCommandAllocator(), pso.Get());
+    drawSamplerUI();
 
     auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
     commandList->ResourceBarrier(1, &barrier);
@@ -148,10 +166,12 @@ void Exercise2::render()
 
     if (texture){
         ModuleShaderDescriptors* descriptors = app->getShaderDescriptors();
+        ModuleSampler* samplers = app->getSampler();
 
-        ID3D12DescriptorHeap* heaps[] = { descriptors->getHeap() };
-        commandList->SetDescriptorHeaps(1, heaps);
+        ID3D12DescriptorHeap* heaps[] = { descriptors->getHeap(), samplers->getHeap() };
+        commandList->SetDescriptorHeaps(2, heaps);
         commandList->SetGraphicsRootDescriptorTable(1, descriptors->getGPUHandle(textureSRV));
+        commandList->SetGraphicsRootDescriptorTable(2, samplers->getGPUHandle(filterMode, addressMode));
 
         commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
