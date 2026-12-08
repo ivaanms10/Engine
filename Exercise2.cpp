@@ -6,17 +6,20 @@
 #include "ReadData.h"
 #include "imgui.h"
 #include "ModuleCamera.h"
+#include "ModuleShaderDescriptors.h"
 
 bool Exercise2::init()
 {
-    if (!(createVertexBuffer() && createRootSignature() && createPSO()))
+    if (!(createVertexBuffer() && createRootSignature() && createPSO())) {
         return false;
+    }
 
     texture = app->getResources()->createTextureFromFile(L"../Game/Assets/Textures/dog.dds", "DogTexture");
-    if (texture)
-    {
+    if (texture){
         D3D12_RESOURCE_DESC texDesc = texture->GetDesc();
         LOG("Texture loaded: %llux%u, %u mip levels", texDesc.Width, texDesc.Height, texDesc.MipLevels);
+
+        textureSRV = app->getShaderDescriptors()->createSRV(texture.Get());      // <-- NUEVO
     }
 
     ModuleD3D12* d3d12 = app->getD3D12();
@@ -56,18 +59,25 @@ bool Exercise2::createVertexBuffer()
 
 bool Exercise2::createRootSignature()
 {
-    CD3DX12_ROOT_PARAMETER rootParameters[1];
+    CD3DX12_ROOT_PARAMETER rootParameters[2];
     rootParameters[0].InitAsConstants(sizeof(Matrix) / sizeof(UINT32), 0, 0, D3D12_SHADER_VISIBILITY_VERTEX);
 
+    CD3DX12_DESCRIPTOR_RANGE tableRange;
+    tableRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0);
+    rootParameters[1].InitAsDescriptorTable(1, &tableRange, D3D12_SHADER_VISIBILITY_PIXEL);
+
+    CD3DX12_STATIC_SAMPLER_DESC linearWrapSampler;
+    linearWrapSampler.Init(0, D3D12_FILTER_MIN_MAG_MIP_LINEAR, D3D12_TEXTURE_ADDRESS_MODE_WRAP, D3D12_TEXTURE_ADDRESS_MODE_WRAP, D3D12_TEXTURE_ADDRESS_MODE_WRAP);
+
     CD3DX12_ROOT_SIGNATURE_DESC desc = {};
-    desc.Init(1, rootParameters, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+    desc.Init(2, rootParameters, 1, &linearWrapSampler, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
 
     ComPtr<ID3DBlob> blob;
-    if (FAILED(D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr)))
-        return false;
+    if (FAILED(D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr))) {
+		return false;
+    }
 
-    return SUCCEEDED(app->getD3D12()->getDevice()->CreateRootSignature(0, blob->GetBufferPointer(),
-        blob->GetBufferSize(), IID_PPV_ARGS(&rootSignature)));
+    return SUCCEEDED(app->getD3D12()->getDevice()->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&rootSignature)));
 }
 
 bool Exercise2::createPSO()
@@ -106,8 +116,7 @@ void Exercise2::render()
 
     commandList->Reset(d3d12->getCommandAllocator(), pso.Get());
 
-    auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(),
-        D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
     commandList->ResourceBarrier(1, &barrier);
 
     D3D12_RESOURCE_DESC target = d3d12->getBackBuffer()->GetDesc();
@@ -136,9 +145,18 @@ void Exercise2::render()
 
     commandList->SetGraphicsRootSignature(rootSignature.Get());
     commandList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
-    commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
-    commandList->DrawInstanced(6, 1, 0, 0);
+
+    if (texture){
+        ModuleShaderDescriptors* descriptors = app->getShaderDescriptors();
+
+        ID3D12DescriptorHeap* heaps[] = { descriptors->getHeap() };
+        commandList->SetDescriptorHeaps(1, heaps);
+        commandList->SetGraphicsRootDescriptorTable(1, descriptors->getGPUHandle(textureSRV));
+
+        commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
+        commandList->DrawInstanced(6, 1, 0, 0);
+    }
 
     dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f, dd::colors::LightGray);
     dd::axisTriad(ddConvert(Matrix::Identity), 0.1f, 1.0f);
@@ -148,12 +166,10 @@ void Exercise2::render()
     commandList->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
     d3d12->getImGuiPass()->record(commandList);
 
-    barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(),
-        D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+    barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
     commandList->ResourceBarrier(1, &barrier);
 
-    if (SUCCEEDED(commandList->Close()))
-    {
+    if (SUCCEEDED(commandList->Close())){
         ID3D12CommandList* lists[] = { commandList };
         d3d12->getCommandQueue()->ExecuteCommandLists(1, lists);
     }

@@ -1,4 +1,7 @@
+Texture2D colourTex : register(t0);
+SamplerState colourSampler : register(s0);
+
 float4 main(float2 coords : TEXCOORD) : SV_TARGET
 {
-    return float4(coords, 0.0f, 1.0f);
+    return colourTex.Sample(colourSampler, coords);
 }
