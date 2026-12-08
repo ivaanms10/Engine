@@ -20,7 +20,7 @@ bool Exercise2::init()
         D3D12_RESOURCE_DESC texDesc = texture->GetDesc();
         LOG("Texture loaded: %llux%u, %u mip levels", texDesc.Width, texDesc.Height, texDesc.MipLevels);
 
-        textureSRV = app->getShaderDescriptors()->createSRV(texture.Get());      // <-- NUEVO
+        textureSRV = app->getShaderDescriptors()->createSRV(texture.Get());
     }
 
     ModuleD3D12* d3d12 = app->getD3D12();
@@ -111,17 +111,67 @@ bool Exercise2::createPSO()
     return SUCCEEDED(app->getD3D12()->getDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pso)));
 }
 
-void Exercise2::drawSamplerUI()
+namespace
 {
-    static const char* filterNames[] = { "Point", "Linear", "Anisotropic (16x)" };
-    static const char* addressNames[] = { "Wrap", "Mirror", "Clamp", "Border" };
+    struct SamplerPreset
+    {
+        const char* name;
+        int filter;
+        int address;
+    };
 
-    const ImGuiViewport* vp = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.75f, vp->WorkPos.y + vp->WorkSize.y * 0.83f), ImGuiCond_FirstUseEver);
+    constexpr SamplerPreset SAMPLER_PRESETS[] =
+    {
+        { "Linear / Wrap",  ModuleSampler::FILTER_LINEAR, ModuleSampler::ADDRESS_WRAP  },
+        { "Linear / Clamp", ModuleSampler::FILTER_LINEAR, ModuleSampler::ADDRESS_CLAMP },
+        { "Point / Wrap",   ModuleSampler::FILTER_POINT,  ModuleSampler::ADDRESS_WRAP  },
+        { "Point / Clamp",  ModuleSampler::FILTER_POINT,  ModuleSampler::ADDRESS_CLAMP }
+    };
 
-    if (ImGui::Begin("Texture Sampler")){
-        ImGui::Combo("Filter", &filterMode, filterNames, IM_ARRAYSIZE(filterNames));
-        ImGui::Combo("Address mode", &addressMode, addressNames, IM_ARRAYSIZE(addressNames));
+    const char* const FILTER_NAMES[] = { "Point", "Linear", "Anisotropic (16x)" };
+    const char* const ADDRESS_NAMES[] = { "Wrap", "Mirror", "Clamp", "Border" };
+}
+
+void Exercise2::drawOptionsUI()
+{
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + 10.0f, viewport->WorkPos.y + 10.0f), ImGuiCond_FirstUseEver);
+
+    if (ImGui::Begin("Texture Viewer Options", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+
+        ImGui::Checkbox("Show grid", &showGrid);
+        ImGui::Checkbox("Show axis", &showAxis);
+
+        const char* preview = "Custom";
+        for (const SamplerPreset& preset : SAMPLER_PRESETS)
+        {
+            if (preset.filter == filterMode && preset.address == addressMode) {
+                preview = preset.name;
+            }
+        }
+
+        if (ImGui::BeginCombo("Sampler", preview))
+        {
+            for (const SamplerPreset& preset : SAMPLER_PRESETS)
+            {
+                const bool selected = (preset.filter == filterMode && preset.address == addressMode);
+                if (ImGui::Selectable(preset.name, selected))
+                {
+                    filterMode = preset.filter;
+                    addressMode = preset.address;
+                }
+            }
+            ImGui::EndCombo();
+        }
+
+        if (ImGui::TreeNode("Extra sampler options"))
+        {
+            ImGui::Combo("Filter", &filterMode, FILTER_NAMES, IM_ARRAYSIZE(FILTER_NAMES));
+            ImGui::Combo("Address mode", &addressMode, ADDRESS_NAMES, IM_ARRAYSIZE(ADDRESS_NAMES));
+            ImGui::TreePop();
+        }
     }
     ImGui::End();
 }
@@ -132,7 +182,7 @@ void Exercise2::render()
     ID3D12GraphicsCommandList* commandList = d3d12->getCommandList();
 
     commandList->Reset(d3d12->getCommandAllocator(), pso.Get());
-    drawSamplerUI();
+    drawOptionsUI();
 
     auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
     commandList->ResourceBarrier(1, &barrier);
@@ -178,9 +228,13 @@ void Exercise2::render()
         commandList->DrawInstanced(6, 1, 0, 0);
     }
 
-    dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f, dd::colors::LightGray);
-    dd::axisTriad(ddConvert(Matrix::Identity), 0.1f, 1.0f);
+    if (showGrid) {
+        dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f, dd::colors::LightGray);
+    }
 
+    if (showAxis) {
+        dd::axisTriad(ddConvert(Matrix::Identity), 0.1f, 1.0f);
+    }
     debugDraw->record(commandList, UINT(target.Width), UINT(target.Height), view, proj);
 
     commandList->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
