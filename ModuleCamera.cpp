@@ -1,14 +1,47 @@
 #include "Globals.h"
 #include "ModuleCamera.h"
+
 #include "Keyboard.h"
 #include "Mouse.h"
 
 #include <algorithm>
 #include <cmath>
 
-static const float FOV_Y = XM_PIDIV4;
-static const float NEAR_PLANE = 0.1f;
-static const float FAR_PLANE = 1000.0f;
+namespace
+{
+    constexpr float FOV_Y = XM_PIDIV4;
+    constexpr float NEAR_PLANE = 0.1f;
+    constexpr float FAR_PLANE = 1000.0f;
+
+    constexpr float MOVE_SPEED = 3.0f;
+    constexpr float FAST_MULTIPLIER = 2.0f;
+    constexpr float MOUSE_SENSITIVITY = 0.003f;
+    constexpr float ZOOM_STEP = 0.5f;
+    constexpr float WHEEL_NOTCH = 120.0f;
+    constexpr float FOCUS_DISTANCE = 4.0f;
+    constexpr float MIN_ORBIT_DISTANCE = 0.1f;
+    constexpr float PITCH_LIMIT = 89.0f * XM_PI / 180.0f;
+
+    Vector3 getMoveDirection(const Keyboard::State& keys, const Vector3& forward)
+    {
+        Vector3 right = forward.Cross(Vector3::Up);
+        right.Normalize();
+
+        Vector3 direction = Vector3::Zero;
+        if (keys.IsKeyDown(Keyboard::Keys::W)) { direction += forward; }
+        if (keys.IsKeyDown(Keyboard::Keys::S)) { direction -= forward; }
+        if (keys.IsKeyDown(Keyboard::Keys::D)) { direction += right; }
+        if (keys.IsKeyDown(Keyboard::Keys::A)) { direction -= right; }
+        if (keys.IsKeyDown(Keyboard::Keys::E)) { direction += Vector3::Up; }
+        if (keys.IsKeyDown(Keyboard::Keys::Q)) { direction -= Vector3::Up; }
+
+        if (direction.LengthSquared() > 0.0f) {
+            direction.Normalize();
+        }
+
+        return direction;
+    }
+}
 
 bool ModuleCamera::init()
 {
@@ -19,8 +52,7 @@ bool ModuleCamera::init()
 void ModuleCamera::reset()
 {
     position = Vector3(0.0f, 3.0f, 6.0f);
-    yaw = 0.0f;
-    pitch = -atan2f(3.0f, 6.0f);
+    lookAt(target);
     updateView();
 }
 
@@ -29,57 +61,91 @@ Matrix ModuleCamera::getProjection(float aspect) const
     return Matrix::CreatePerspectiveFieldOfView(FOV_Y, aspect, NEAR_PLANE, FAR_PLANE);
 }
 
+void ModuleCamera::focus()
+{
+    position = target - getForward() * FOCUS_DISTANCE;
+}
+
 void ModuleCamera::update()
 {
-    ImGuiIO& io = ImGui::GetIO();
-    Mouse& mouse = Mouse::Get();
-    Mouse::State ms = mouse.GetState();
-    Keyboard::State ks = Keyboard::Get().GetState();
+    const ImGuiIO& io = ImGui::GetIO();
+    const Mouse::State mouse = Mouse::Get().GetState();
+    const Keyboard::State keys = Keyboard::Get().GetState();
 
-    bool wantLook = ms.rightButton && (looking || !io.WantCaptureMouse);
+    const int scrollDelta = mouse.scrollWheelValue - lastScrollValue;
+    lastScrollValue = mouse.scrollWheelValue;
 
-    if (wantLook != looking)
-    {
-        looking = wantLook;
-        mouse.SetMode(looking ? Mouse::MODE_RELATIVE : Mouse::MODE_ABSOLUTE);
+    const bool altDown = keys.LeftAlt || keys.RightAlt;
+    const bool mouseFree = !io.WantCaptureMouse;
+
+    Mode wantedMode = Mode::None;
+    if (mouse.rightButton && (mode == Mode::Look || mouseFree)) {
+        wantedMode = Mode::Look;
     }
-    else if (looking)
+    else if (altDown && mouse.leftButton && (mode == Mode::Orbit || mouseFree)) {
+        wantedMode = Mode::Orbit;
+    }
+
+    if (wantedMode != mode)
     {
-        yaw -= ms.x * mouseSensitivity;
-        pitch -= ms.y * mouseSensitivity;
+        setMode(wantedMode);
+    }
+    else if (mode != Mode::None){
+        yaw -= mouse.x * MOUSE_SENSITIVITY;
+        pitch = std::clamp(pitch - mouse.y * MOUSE_SENSITIVITY, -PITCH_LIMIT, PITCH_LIMIT);
 
-        const float limit = XMConvertToRadians(89.0f);
-        pitch = std::clamp(pitch, -limit, limit);
+        const Vector3 forward = getForward();
 
-        Quaternion rotation = Quaternion::CreateFromYawPitchRoll(yaw, pitch, 0.0f);
-        Vector3 forward = Vector3::Transform(Vector3::Forward, rotation);
-        Vector3 right = Vector3::Transform(Vector3::Right, rotation);
-
-        Vector3 direction = Vector3::Zero;
-        if (ks.IsKeyDown(Keyboard::Keys::W)) { direction += forward; }
-        if (ks.IsKeyDown(Keyboard::Keys::S)) { direction -= forward; }
-        if (ks.IsKeyDown(Keyboard::Keys::D)) { direction += right; }
-        if (ks.IsKeyDown(Keyboard::Keys::A)) { direction -= right; }
-        if (ks.IsKeyDown(Keyboard::Keys::E)) { direction += Vector3::Up; }
-        if (ks.IsKeyDown(Keyboard::Keys::Q)) { direction -= Vector3::Up; }
-
-        if (direction.LengthSquared() > 0.0f){
-            direction.Normalize();
-            float speed = moveSpeed * (ks.IsKeyDown(Keyboard::Keys::LeftShift) ? fastMultiplier : 1.0f);
-            position += direction * speed * io.DeltaTime;
+        if (mode == Mode::Look){
+            const float speed = MOVE_SPEED * (keys.IsKeyDown(Keyboard::Keys::LeftShift) ? FAST_MULTIPLIER : 1.0f);
+            position += getMoveDirection(keys, forward) * speed * io.DeltaTime;
+        }
+        else{
+            position = target - forward * orbitDistance;
         }
     }
 
-    if (!io.WantTextInput && ks.IsKeyDown(Keyboard::Keys::F)){
-        reset();
+    if (scrollDelta != 0 && mouseFree) {
+        position += getForward() * (float(scrollDelta) / WHEEL_NOTCH * ZOOM_STEP);
+    }
+
+    if (!io.WantTextInput && keys.IsKeyDown(Keyboard::Keys::F)) {
+        focus();
     }
 
     updateView();
 }
 
+void ModuleCamera::setMode(Mode newMode)
+{
+    mode = newMode;
+    Mouse::Get().SetMode(mode == Mode::None ? Mouse::MODE_ABSOLUTE : Mouse::MODE_RELATIVE);
+
+    if (mode == Mode::Orbit){
+        orbitDistance = std::max((target - position).Length(), MIN_ORBIT_DISTANCE);
+        lookAt(target);
+    }
+}
+
+void ModuleCamera::lookAt(const Vector3& point)
+{
+    Vector3 direction = point - position;
+    if (direction.LengthSquared() < 1e-6f) {
+        return;
+    }
+
+    direction.Normalize();
+    yaw = atan2f(-direction.x, -direction.z);
+    pitch = asinf(direction.y);
+}
+
+Vector3 ModuleCamera::getForward() const
+{
+    const Quaternion rotation = Quaternion::CreateFromYawPitchRoll(yaw, pitch, 0.0f);
+    return Vector3::Transform(Vector3::Forward, rotation);
+}
+
 void ModuleCamera::updateView()
 {
-    Quaternion rotation = Quaternion::CreateFromYawPitchRoll(yaw, pitch, 0.0f);
-    Vector3 forward = Vector3::Transform(Vector3::Forward, rotation);
-    view = Matrix::CreateLookAt(position, position + forward, Vector3::Up);
+    view = Matrix::CreateLookAt(position, position + getForward(), Vector3::Up);
 }
