@@ -8,6 +8,7 @@
 #include "ModuleCamera.h"
 #include "ModuleShaderDescriptors.h"
 #include "ModuleSampler.h"
+#include <filesystem>
 
 // Initializes the exercise by creating the vertex buffer, root signature, and PSO
 bool Exercise2::init()
@@ -17,12 +18,15 @@ bool Exercise2::init()
     }
 
     texture = app->getResources()->createTextureFromFile(getResourcePath(L"Assets/Textures/dog.dds"), "DogTexture");
-    if (texture){
+    if (texture) {
         D3D12_RESOURCE_DESC texDesc = texture->GetDesc();
         LOG("Texture loaded: %llux%u, %u mip levels", texDesc.Width, texDesc.Height, texDesc.MipLevels);
 
         textureSRV = app->getShaderDescriptors()->createSRV(texture.Get());
     }
+
+    const std::string modelPath = std::filesystem::path(getResourcePath(L"Assets/Models/Duck/Duck.gltf")).string();
+    model.load(modelPath);
 
     ModuleD3D12* d3d12 = app->getD3D12();
     debugDraw = std::make_unique<DebugDrawPass>(d3d12->getDevice(), d3d12->getCommandQueue());
