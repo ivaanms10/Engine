@@ -25,5 +25,18 @@ bool Model::load(const std::string& assetFileName)
     }
     LOG("glTF loaded: %s (%zu meshes, %zu materials, %zu textures)", assetFileName.c_str(), model.meshes.size(), model.materials.size(), model.textures.size());
 
+    for (const tinygltf::Mesh& gltfMesh : model.meshes)
+    {
+        for (const tinygltf::Primitive& primitive : gltfMesh.primitives)
+        {
+            if (primitive.mode == TINYGLTF_MODE_TRIANGLES)
+            {
+                Mesh& mesh = meshes.emplace_back();
+                mesh.load(model, primitive);
+                LOG("Mesh loaded: %u vertices, %u indices", mesh.getNumVertices(), mesh.getNumIndices());
+            }
+        }
+    }
+
     return true;
 }
