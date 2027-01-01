@@ -6,7 +6,9 @@
 #define TINYGLTF_NO_EXTERNAL_IMAGE
 #define TINYGLTF_IMPLEMENTATION
 #include "tiny_gltf.h"
+#include <filesystem>
 
+// Loads a .gltf file. Returns false if the file cannot be loaded.
 bool Model::load(const std::string& assetFileName)
 {
     tinygltf::TinyGLTF gltfContext;
@@ -23,14 +25,28 @@ bool Model::load(const std::string& assetFileName)
         LOG("Error loading %s: %s", assetFileName.c_str(), error.c_str());
         return false;
     }
-    LOG("glTF loaded: %s (%zu meshes, %zu materials, %zu textures)", assetFileName.c_str(), model.meshes.size(), model.materials.size(), model.textures.size());
 
-    for (const tinygltf::Mesh& gltfMesh : model.meshes)
-    {
-        for (const tinygltf::Primitive& primitive : gltfMesh.primitives)
-        {
-            if (primitive.mode == TINYGLTF_MODE_TRIANGLES)
-            {
+    LOG("glTF loaded: %s (%zu meshes, %zu materials, %zu textures)", assetFileName.c_str(), model.meshes.size(), model.materials.size(), model.textures.size());
+    const std::filesystem::path basePath = std::filesystem::path(assetFileName).parent_path();
+
+    materials.clear();
+    materials.reserve(model.materials.size());
+    for (const tinygltf::Material& gltfMaterial : model.materials){
+        BasicMaterial& material = materials.emplace_back();
+        if (!material.load(model, gltfMaterial.pbrMetallicRoughness, basePath)) {
+			return false;
+        }
+    }
+
+    if (!defaultMaterial.load(model, tinygltf::PbrMetallicRoughness(), basePath)) {
+        return false;
+    }
+
+    meshes.clear();
+
+    for (const tinygltf::Mesh& gltfMesh : model.meshes){
+        for (const tinygltf::Primitive& primitive : gltfMesh.primitives){
+            if (primitive.mode == TINYGLTF_MODE_TRIANGLES){
                 Mesh& mesh = meshes.emplace_back();
                 mesh.load(model, primitive);
                 LOG("Mesh loaded: %u vertices, %u indices", mesh.getNumVertices(), mesh.getNumIndices());
@@ -39,4 +55,10 @@ bool Model::load(const std::string& assetFileName)
     }
 
     return true;
+}
+
+// Returns the material at the given index, or the default material if the index is invalid.
+const BasicMaterial& Model::getMaterial(int index) const
+{
+    return (index >= 0 && index < int(materials.size())) ? materials[index] : defaultMaterial;
 }
