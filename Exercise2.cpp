@@ -2,31 +2,55 @@
 #include "Exercise2.h"
 #include "Application.h"
 #include "ModuleD3D12.h"
-#include "ModuleResources.h"
 #include "ReadData.h"
 #include "imgui.h"
 #include "ModuleCamera.h"
 #include "ModuleShaderDescriptors.h"
 #include "ModuleSampler.h"
+
 #include <filesystem>
+
+namespace
+{
+    enum RootParameter
+    {
+        ROOT_MVP = 0,           
+        ROOT_MATERIAL,          
+        ROOT_TEXTURE,           
+        ROOT_SAMPLER,           
+        ROOT_COUNT
+    };
+
+    struct SamplerPreset
+    {
+        const char* name;
+        int filter;
+        int address;
+    };
+
+    constexpr SamplerPreset SAMPLER_PRESETS[] =
+    {
+        { "Linear / Wrap",  ModuleSampler::FILTER_LINEAR, ModuleSampler::ADDRESS_WRAP  },
+        { "Linear / Clamp", ModuleSampler::FILTER_LINEAR, ModuleSampler::ADDRESS_CLAMP },
+        { "Point / Wrap",   ModuleSampler::FILTER_POINT,  ModuleSampler::ADDRESS_WRAP  },
+        { "Point / Clamp",  ModuleSampler::FILTER_POINT,  ModuleSampler::ADDRESS_CLAMP }
+    };
+
+    const char* const FILTER_NAMES[] = { "Point", "Linear", "Anisotropic (16x)" };
+    const char* const ADDRESS_NAMES[] = { "Wrap", "Mirror", "Clamp", "Border" };
+}
 
 // Initializes the exercise by creating the vertex buffer, root signature, and PSO
 bool Exercise2::init()
 {
-    if (!(createVertexBuffer() && createRootSignature() && createPSO())) {
+    if (!(createRootSignature() && createPSO())) {
         return false;
     }
 
-    texture = app->getResources()->createTextureFromFile(getResourcePath(L"Assets/Textures/dog.dds"), "DogTexture");
-    if (texture) {
-        D3D12_RESOURCE_DESC texDesc = texture->GetDesc();
-        LOG("Texture loaded: %llux%u, %u mip levels", texDesc.Width, texDesc.Height, texDesc.MipLevels);
-
-        textureSRV = app->getShaderDescriptors()->createSRV(texture.Get());
-    }
-
     const std::string modelPath = std::filesystem::path(getResourcePath(L"Assets/Models/Duck/Duck.gltf")).string();
-    model.load(modelPath);
+    if (!model.load(modelPath)) {
+        LOG("Error: the model could not be loaded, only the grid and the axis will be shown");
+    }
 
     ModuleD3D12* d3d12 = app->getD3D12();
     debugDraw = std::make_unique<DebugDrawPass>(d3d12->getDevice(), d3d12->getCommandQueue());
@@ -34,52 +58,24 @@ bool Exercise2::init()
     return true;
 }
 
-// Creates the vertex buffer for the quad
-bool Exercise2::createVertexBuffer()
-{
-    struct Vertex{
-        Vector3 position;
-        Vector2 uv;
-    };
-
-    static const Vertex vertices[6] =
-    {
-        { Vector3(-1.0f, -1.0f, 0.0f), Vector2(-0.2f,  1.2f) },
-        { Vector3(-1.0f,  1.0f, 0.0f), Vector2(-0.2f, -0.2f) },
-        { Vector3(1.0f,  1.0f, 0.0f), Vector2(1.2f, -0.2f) },
-        { Vector3(-1.0f, -1.0f, 0.0f), Vector2(-0.2f,  1.2f) },
-        { Vector3(1.0f,  1.0f, 0.0f), Vector2(1.2f, -0.2f) },
-        { Vector3(1.0f, -1.0f, 0.0f), Vector2(1.2f,  1.2f) }
-    };
-
-    vertexBuffer = app->getResources()->createDefaultBuffer(vertices, sizeof(vertices), "QuadVB");
-    if (!vertexBuffer) {
-		return false;
-    }
-
-    vertexBufferView.BufferLocation = vertexBuffer->GetGPUVirtualAddress();
-    vertexBufferView.StrideInBytes = sizeof(Vertex);
-    vertexBufferView.SizeInBytes = sizeof(vertices);
-
-    return true;
-}
-
 // Creates the root signature for the graphics pipeline
 bool Exercise2::createRootSignature()
 {
-    CD3DX12_ROOT_PARAMETER rootParameters[3];
-    rootParameters[0].InitAsConstants(sizeof(Matrix) / sizeof(UINT32), 0, 0, D3D12_SHADER_VISIBILITY_VERTEX);
+    CD3DX12_ROOT_PARAMETER rootParameters[ROOT_COUNT] = {};
 
     CD3DX12_DESCRIPTOR_RANGE srvRange;
     srvRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0);
-    rootParameters[1].InitAsDescriptorTable(1, &srvRange, D3D12_SHADER_VISIBILITY_PIXEL);
 
     CD3DX12_DESCRIPTOR_RANGE sampRange;
     sampRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER, 1, 0, 0);
-    rootParameters[2].InitAsDescriptorTable(1, &sampRange, D3D12_SHADER_VISIBILITY_PIXEL);
+
+    rootParameters[ROOT_MVP].InitAsConstants(sizeof(Matrix) / sizeof(UINT32), 0, 0, D3D12_SHADER_VISIBILITY_VERTEX);
+    rootParameters[ROOT_MATERIAL].InitAsConstantBufferView(1, 0, D3D12_SHADER_VISIBILITY_PIXEL);
+    rootParameters[ROOT_TEXTURE].InitAsDescriptorTable(1, &srvRange, D3D12_SHADER_VISIBILITY_PIXEL);
+    rootParameters[ROOT_SAMPLER].InitAsDescriptorTable(1, &sampRange, D3D12_SHADER_VISIBILITY_PIXEL);
 
     CD3DX12_ROOT_SIGNATURE_DESC desc = {};
-    desc.Init(3, rootParameters, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+    desc.Init(ROOT_COUNT, rootParameters, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
 
     ComPtr<ID3DBlob> blob;
     if (FAILED(D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, nullptr))) {
@@ -114,30 +110,10 @@ bool Exercise2::createPSO()
     psoDesc.SampleDesc = { 1, 0 };
     psoDesc.SampleMask = 0xffffffff;
     psoDesc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
+    psoDesc.RasterizerState.FrontCounterClockwise = TRUE;       // glTF front faces are counter-clockwise
     psoDesc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
 
     return SUCCEEDED(app->getD3D12()->getDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pso)));
-}
-
-namespace
-{
-    struct SamplerPreset
-    {
-        const char* name;
-        int filter;
-        int address;
-    };
-
-    constexpr SamplerPreset SAMPLER_PRESETS[] =
-    {
-        { "Linear / Wrap",  ModuleSampler::FILTER_LINEAR, ModuleSampler::ADDRESS_WRAP  },
-        { "Linear / Clamp", ModuleSampler::FILTER_LINEAR, ModuleSampler::ADDRESS_CLAMP },
-        { "Point / Wrap",   ModuleSampler::FILTER_POINT,  ModuleSampler::ADDRESS_WRAP  },
-        { "Point / Clamp",  ModuleSampler::FILTER_POINT,  ModuleSampler::ADDRESS_CLAMP }
-    };
-
-    const char* const FILTER_NAMES[] = { "Point", "Linear", "Anisotropic (16x)" };
-    const char* const ADDRESS_NAMES[] = { "Wrap", "Mirror", "Clamp", "Border" };
 }
 
 // Draws the options window using ImGui
@@ -146,8 +122,7 @@ void Exercise2::drawOptionsUI()
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + 10.0f, viewport->WorkPos.y + ImGui::GetFrameHeight() + 10.0f), ImGuiCond_FirstUseEver);
 
-    if (ImGui::Begin("Texture Viewer Options", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-    {
+    if (ImGui::Begin("Texture Viewer Options", nullptr, ImGuiWindowFlags_AlwaysAutoResize)){
         ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
 
         ImGui::Checkbox("Show grid", &showGrid);
@@ -161,13 +136,11 @@ void Exercise2::drawOptionsUI()
             }
         }
 
-        if (ImGui::BeginCombo("Sampler", preview))
-        {
+        if (ImGui::BeginCombo("Sampler", preview)){
             for (const SamplerPreset& preset : SAMPLER_PRESETS)
             {
                 const bool selected = (preset.filter == filterMode && preset.address == addressMode);
-                if (ImGui::Selectable(preset.name, selected))
-                {
+                if (ImGui::Selectable(preset.name, selected)){
                     filterMode = preset.filter;
                     addressMode = preset.address;
                 }
@@ -175,8 +148,7 @@ void Exercise2::drawOptionsUI()
             ImGui::EndCombo();
         }
 
-        if (ImGui::TreeNode("Extra sampler options"))
-        {
+        if (ImGui::TreeNode("Extra sampler options")){
             ImGui::Combo("Filter", &filterMode, FILTER_NAMES, IM_ARRAYSIZE(FILTER_NAMES));
             ImGui::Combo("Address mode", &addressMode, ADDRESS_NAMES, IM_ARRAYSIZE(ADDRESS_NAMES));
             ImGui::TreePop();
@@ -185,6 +157,7 @@ void Exercise2::drawOptionsUI()
     ImGui::End();
 }
 
+// Renders the scene
 void Exercise2::render()
 {
     ModuleD3D12* d3d12 = app->getD3D12();
@@ -201,40 +174,39 @@ void Exercise2::render()
     const D3D12_RECT scissor{ 0, 0, LONG(target.Width), LONG(target.Height) };
 
     const D3D12_CPU_DESCRIPTOR_HANDLE rtv = d3d12->getRenderTargetDescriptor();
-    const D3D12_CPU_DESCRIPTOR_HANDLE dsv = d3d12->getDepthStencilDescriptor();      
+    const D3D12_CPU_DESCRIPTOR_HANDLE dsv = d3d12->getDepthStencilDescriptor();
     const float clearColor[] = { 0.2f, 0.2f, 0.2f, 1.0f };
 
     commandList->RSSetViewports(1, &viewport);
     commandList->RSSetScissorRects(1, &scissor);
-    commandList->OMSetRenderTargets(1, &rtv, FALSE, &dsv);                      
+    commandList->OMSetRenderTargets(1, &rtv, FALSE, &dsv);
     commandList->ClearRenderTargetView(rtv, clearColor, 0, nullptr);
-    commandList->ClearDepthStencilView(dsv, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);   
+    commandList->ClearDepthStencilView(dsv, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 
     const ModuleCamera* camera = app->getCamera();
 
-    const Matrix model = Matrix::Identity;
     const Matrix view = camera->getView();
-
     const float aspect = float(target.Width) / float(target.Height);
     const Matrix proj = camera->getProjection(aspect);
-
-    const Matrix mvp = (model * view * proj).Transpose();
+    const Matrix mvp = (model.getModelMatrix() * view * proj).Transpose();
 
     commandList->SetGraphicsRootSignature(rootSignature.Get());
-    commandList->SetGraphicsRoot32BitConstants(0, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
+    commandList->SetGraphicsRoot32BitConstants(ROOT_MVP, sizeof(Matrix) / sizeof(UINT32), &mvp, 0);
 
-    if (texture){
-        ModuleShaderDescriptors* descriptors = app->getShaderDescriptors();
-        ModuleSampler* samplers = app->getSampler();
+    const ModuleShaderDescriptors* descriptors = app->getShaderDescriptors();
+    const ModuleSampler* samplers = app->getSampler();
 
-        ID3D12DescriptorHeap* heaps[] = { descriptors->getHeap(), samplers->getHeap() };
-        commandList->SetDescriptorHeaps(2, heaps);
-        commandList->SetGraphicsRootDescriptorTable(1, descriptors->getGPUHandle(textureSRV));
-        commandList->SetGraphicsRootDescriptorTable(2, samplers->getGPUHandle(filterMode, addressMode));
+    ID3D12DescriptorHeap* heaps[] = { descriptors->getHeap(), samplers->getHeap() };
+    commandList->SetDescriptorHeaps(2, heaps);
+    commandList->SetGraphicsRootDescriptorTable(ROOT_SAMPLER, samplers->getGPUHandle(filterMode, addressMode));
 
-        commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
-        commandList->DrawInstanced(6, 1, 0, 0);
+    for (const Mesh& mesh : model.getMeshes())
+    {
+        const BasicMaterial& material = model.getMaterial(mesh.getMaterialIndex());
+
+        commandList->SetGraphicsRootConstantBufferView(ROOT_MATERIAL, material.getConstantBufferAddress());
+        commandList->SetGraphicsRootDescriptorTable(ROOT_TEXTURE, material.getTextureHandle());
+        mesh.draw(commandList);
     }
 
     if (showGrid) {
@@ -252,7 +224,7 @@ void Exercise2::render()
     barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
     commandList->ResourceBarrier(1, &barrier);
 
-    if (SUCCEEDED(commandList->Close())){
+    if (SUCCEEDED(commandList->Close())) {
         ID3D12CommandList* lists[] = { commandList };
         d3d12->getCommandQueue()->ExecuteCommandLists(1, lists);
     }
