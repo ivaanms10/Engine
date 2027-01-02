@@ -36,6 +36,19 @@ namespace
         { "Point / Clamp",  ModuleSampler::FILTER_POINT,  ModuleSampler::ADDRESS_CLAMP }
     };
 
+    struct GizmoOperation
+    {
+        const char* name;
+        ImGuizmo::OPERATION operation;
+    };
+
+    constexpr GizmoOperation GIZMO_OPERATIONS[] =
+    {
+        { "Translate", ImGuizmo::TRANSLATE },
+        { "Rotate",    ImGuizmo::ROTATE    },
+        { "Scale",     ImGuizmo::SCALE     }
+    };
+
     const char* const FILTER_NAMES[] = { "Point", "Linear", "Anisotropic (16x)" };
     const char* const ADDRESS_NAMES[] = { "Wrap", "Mirror", "Clamp", "Border" };
 }
@@ -122,11 +135,41 @@ void Exercise2::drawOptionsUI()
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + 10.0f, viewport->WorkPos.y + ImGui::GetFrameHeight() + 10.0f), ImGuiCond_FirstUseEver);
 
-    if (ImGui::Begin("Texture Viewer Options", nullptr, ImGuiWindowFlags_AlwaysAutoResize)){
+    if (ImGui::Begin("Geometry Viewer Options", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
 
         ImGui::Checkbox("Show grid", &showGrid);
         ImGui::Checkbox("Show axis", &showAxis);
+        ImGui::Checkbox("Show gizmo", &showGizmo);
+
+        ImGui::Separator();
+        ImGui::Text("Model: %s (%zu meshes, %zu materials)", model.getName().c_str(),
+            model.getMeshes().size(), model.getMaterialCount());
+
+        for (size_t i = 0; i < std::size(GIZMO_OPERATIONS); ++i)
+        {
+            if (i > 0) {
+                ImGui::SameLine();
+            }
+            if (ImGui::RadioButton(GIZMO_OPERATIONS[i].name, gizmoOperation == GIZMO_OPERATIONS[i].operation)) {
+                gizmoOperation = GIZMO_OPERATIONS[i].operation;
+            }
+        }
+
+        Vector3 translation = model.getTranslation();
+        Vector3 rotation = model.getRotation();
+        Vector3 scale = model.getScale();
+
+        bool changed = false;
+        changed |= ImGui::DragFloat3("Translation", &translation.x, 0.01f);
+        changed |= ImGui::DragFloat3("Rotation", &rotation.x, 0.5f);
+        changed |= ImGui::DragFloat3("Scale", &scale.x, 0.001f, 0.001f, 100.0f, "%.3f");
+
+        if (changed) {
+            model.setTransform(translation, rotation, scale);
+        }
+
+        ImGui::Separator();
 
         const char* preview = "Custom";
         for (const SamplerPreset& preset : SAMPLER_PRESETS)
@@ -136,11 +179,11 @@ void Exercise2::drawOptionsUI()
             }
         }
 
-        if (ImGui::BeginCombo("Sampler", preview)){
+        if (ImGui::BeginCombo("Sampler", preview)) {
             for (const SamplerPreset& preset : SAMPLER_PRESETS)
             {
                 const bool selected = (preset.filter == filterMode && preset.address == addressMode);
-                if (ImGui::Selectable(preset.name, selected)){
+                if (ImGui::Selectable(preset.name, selected)) {
                     filterMode = preset.filter;
                     addressMode = preset.address;
                 }
@@ -148,13 +191,30 @@ void Exercise2::drawOptionsUI()
             ImGui::EndCombo();
         }
 
-        if (ImGui::TreeNode("Extra sampler options")){
+        if (ImGui::TreeNode("Extra sampler options")) {
             ImGui::Combo("Filter", &filterMode, FILTER_NAMES, IM_ARRAYSIZE(FILTER_NAMES));
             ImGui::Combo("Address mode", &addressMode, ADDRESS_NAMES, IM_ARRAYSIZE(ADDRESS_NAMES));
             ImGui::TreePop();
         }
     }
     ImGui::End();
+}
+
+// Draws the gizmo using ImGuizmo
+void Exercise2::drawGizmo(const Matrix& view, const Matrix& proj)
+{
+    if (!showGizmo || model.getMeshes().empty()) {
+        return;
+    }
+
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGuizmo::SetOrthographic(false);
+    ImGuizmo::SetRect(viewport->Pos.x, viewport->Pos.y, viewport->Size.x, viewport->Size.y);
+
+    Matrix modelMatrix = model.getModelMatrix();
+    if (ImGuizmo::Manipulate(&view._11, &proj._11, gizmoOperation, ImGuizmo::WORLD, &modelMatrix._11)) {
+        model.setModelMatrix(modelMatrix);
+    }
 }
 
 // Renders the scene
@@ -164,12 +224,20 @@ void Exercise2::render()
     ID3D12GraphicsCommandList* commandList = d3d12->getCommandList();
 
     commandList->Reset(d3d12->getCommandAllocator(), pso.Get());
+
+    const D3D12_RESOURCE_DESC target = d3d12->getBackBuffer()->GetDesc();
+
+    const ModuleCamera* camera = app->getCamera();
+    const Matrix view = camera->getView();
+    const float aspect = float(target.Width) / float(target.Height);
+    const Matrix proj = camera->getProjection(aspect);
+
     drawOptionsUI();
+    drawGizmo(view, proj);
 
     auto barrier = CD3DX12_RESOURCE_BARRIER::Transition(d3d12->getBackBuffer(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
     commandList->ResourceBarrier(1, &barrier);
 
-    const D3D12_RESOURCE_DESC target = d3d12->getBackBuffer()->GetDesc();
     const D3D12_VIEWPORT viewport{ 0.0f, 0.0f, float(target.Width), float(target.Height), 0.0f, 1.0f };
     const D3D12_RECT scissor{ 0, 0, LONG(target.Width), LONG(target.Height) };
 
@@ -183,11 +251,6 @@ void Exercise2::render()
     commandList->ClearRenderTargetView(rtv, clearColor, 0, nullptr);
     commandList->ClearDepthStencilView(dsv, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 
-    const ModuleCamera* camera = app->getCamera();
-
-    const Matrix view = camera->getView();
-    const float aspect = float(target.Width) / float(target.Height);
-    const Matrix proj = camera->getProjection(aspect);
     const Matrix mvp = (model.getModelMatrix() * view * proj).Transpose();
 
     commandList->SetGraphicsRootSignature(rootSignature.Get());

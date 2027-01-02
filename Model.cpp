@@ -6,6 +6,7 @@
 #define TINYGLTF_NO_EXTERNAL_IMAGE
 #define TINYGLTF_IMPLEMENTATION
 #include "tiny_gltf.h"
+#include "ImGuizmo.h"
 #include <filesystem>
 
 // Loads a .gltf file. Returns false if the file cannot be loaded.
@@ -27,6 +28,7 @@ bool Model::load(const std::string& assetFileName)
     }
 
     LOG("glTF loaded: %s (%zu meshes, %zu materials, %zu textures)", assetFileName.c_str(), model.meshes.size(), model.materials.size(), model.textures.size());
+    name = std::filesystem::path(assetFileName).filename().string();
     const std::filesystem::path basePath = std::filesystem::path(assetFileName).parent_path();
 
     materials.clear();
@@ -61,4 +63,21 @@ bool Model::load(const std::string& assetFileName)
 const BasicMaterial& Model::getMaterial(int index) const
 {
     return (index >= 0 && index < int(materials.size())) ? materials[index] : defaultMaterial;
+}
+
+// Sets the translation, rotation, and scale of the model, and updates the model matrix accordingly.
+void Model::setTransform(const Vector3& newTranslation, const Vector3& newRotation, const Vector3& newScale)
+{
+    translation = newTranslation;
+    rotation = newRotation;
+    scale = newScale;
+
+    ImGuizmo::RecomposeMatrixFromComponents(&translation.x, &rotation.x, &scale.x, &modelMatrix._11);
+}
+
+// Sets the model matrix directly, and decomposes it into translation, rotation, and scale components.
+void Model::setModelMatrix(const Matrix& matrix)
+{
+    modelMatrix = matrix;
+    ImGuizmo::DecomposeMatrixToComponents(&modelMatrix._11, &translation.x, &rotation.x, &scale.x);
 }

@@ -6,6 +6,7 @@
 #include "imgui.h"
 #include "backends/imgui_impl_win32.h"
 #include "backends/imgui_impl_dx12.h"
+#include "ImGuizmo.h"
 
 
 ImGuiPass::ImGuiPass(ID3D12Device2* device, HWND hWnd, D3D12_CPU_DESCRIPTOR_HANDLE cpuTextHandle, D3D12_GPU_DESCRIPTOR_HANDLE gpuTextHandle)
@@ -84,6 +85,7 @@ void ImGuiPass::startFrame()
     ImGui_ImplWin32_NewFrame();
 
     ImGui::NewFrame();
+    ImGuizmo::BeginFrame();
 
     // imgui commands
     //ImGui::ShowDemoWindow();
