@@ -17,6 +17,10 @@ bool ModuleD3D12::init()
 {
 	LOG("ModuleD3D12 init");
 
+	#if USE_PIX
+		PIXLoadLatestWinPixGpuCapturerLibrary();
+	#endif
+
 	#if defined(_DEBUG)
 		ComPtr<ID3D12Debug> debugInterface;
 		D3D12GetDebugInterface(IID_PPV_ARGS(&debugInterface));
@@ -38,10 +42,11 @@ bool ModuleD3D12::init()
 
 	#if defined(_DEBUG)
 		ComPtr<ID3D12InfoQueue> infoQueue;
-		device.As(&infoQueue);
-		infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, TRUE);
-		infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, TRUE);
-		infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, TRUE);
+		if (SUCCEEDED(device.As(&infoQueue))) {
+			infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, TRUE);
+			infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, TRUE);
+			infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, TRUE);
+		}
 	#endif
 
 	//We call the methods to create the command queue, swap chain, RTVs, command objects and fence.
